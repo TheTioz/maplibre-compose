@@ -28,6 +28,8 @@ kotlin {
 
   js(IR) { browser() }
 
+  @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class) wasmJs { browser() }
+
   applyDefaultHierarchyTemplate()
 
   sourceSets {
@@ -47,6 +49,8 @@ kotlin {
     androidMain { dependsOn(maplibreNativeMain) }
 
     jsMain { dependencies { implementation(libs.kotlin.wrappers.js) } }
+
+    wasmJsMain { dependencies { implementation(libs.kotlin.wrappers.js) } }
 
     commonTest.dependencies {
       implementation(kotlin("test"))

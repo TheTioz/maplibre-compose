@@ -13,7 +13,7 @@ public external interface RasterDEMSourceSpecification : SourceSpecification {
   public var url: String?
 
   /** An array of one or more tile source URLs, as in TileJSON spec. */
-  public var tiles: Array<String>?
+  public var tiles: JsArray<JsString>?
 
   /**
    * An array containing longitude and latitude of southwest and northeast corners of source's
@@ -21,7 +21,7 @@ public external interface RasterDEMSourceSpecification : SourceSpecification {
    * included in a source, no tiles outside of given bounds are requested by MapLibre. Defaults to
    * [-180, -85.051129, 180, 85.051129]
    */
-  public var bounds: Array<Double>?
+  public var bounds: JsArray<JsNumber>?
 
   /** Minimum zoom level for which tiles are available, as in TileJSON spec. */
   public var minzoom: Int?

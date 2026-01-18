@@ -11,10 +11,10 @@ import org.w3c.dom.TouchEvent
 public external class MapTouchEvent private constructor() : MapLibreEvent<TouchEvent> {
   public val defaultPrevented: Boolean
   public val lngLat: LngLat
-  public val lngLats: Array<LngLat>
+  public val lngLats: JsArray<LngLat>
   override val originalEvent: TouchEvent
   public val point: Point
-  public val points: Array<Point>
+  public val points: JsArray<Point>
   override val target: Map
   override val type: String
 

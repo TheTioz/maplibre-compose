@@ -45,3 +45,6 @@ include(
   ":lib:maplibre-js-bindings",
   ":lib:maplibre-compose-gms",
 )
+
+includeBuild("../spatial-k")
+

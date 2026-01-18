@@ -5,4 +5,4 @@ package org.maplibre.kmp.js.stylespec.sources
  *
  * Can be either a URL string (string) or inline GeoJSON object.
  */
-public sealed external interface GeoJsonDataDefinition
+public sealed external interface GeoJsonDataDefinition : JsAny
