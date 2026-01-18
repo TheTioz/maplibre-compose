@@ -18,11 +18,11 @@ package org.maplibre.kmp.js.stylespec.sources
  */
 public external interface VideoSourceSpecification : SourceSpecification {
   /** URLs to video content in order of preferred format. */
-  public var urls: Array<String>
+  public var urls: JsArray<JsString>
 
   /**
    * Corners of video specified in longitude, latitude pairs. Corners order:
    * [topLeft, topRight, bottomRight, bottomLeft] Each corner is [longitude, latitude]
    */
-  public var coordinates: Array<Array<Double>>
+  public var coordinates: JsArray<JsArray<JsNumber>>
 }

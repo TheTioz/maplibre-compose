@@ -57,6 +57,12 @@ kotlin {
     binaries.executable()
   }
 
+  @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+  wasmJs {
+    browser { commonWebpackConfig { outputFileName = "app.js" } }
+    binaries.executable()
+  }
+
   applyDefaultHierarchyTemplate()
 
   compilerOptions {
@@ -156,6 +162,13 @@ kotlin {
         implementation(compose.html.core)
         implementation(libs.ktor.client.js)
       }
+    }
+
+    wasmJsMain {
+      dependsOn(nonAndroidShared)
+      dependsOn(desktopJsShared)
+      // Compose Wasm uses regular Compose UI, not html.core
+      // ktor-client-core is inherited from commonMain
     }
 
     commonTest.dependencies {

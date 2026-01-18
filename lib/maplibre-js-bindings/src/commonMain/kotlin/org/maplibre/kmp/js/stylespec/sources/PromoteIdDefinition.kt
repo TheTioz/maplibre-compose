@@ -11,4 +11,4 @@ package org.maplibre.kmp.js.stylespec.sources
  *
  * See [MapLibre Style Spec](https://maplibre.org/maplibre-style-spec/sources/#promoteid).
  */
-public external interface PromoteIdDefinition
+public external interface PromoteIdDefinition : JsAny

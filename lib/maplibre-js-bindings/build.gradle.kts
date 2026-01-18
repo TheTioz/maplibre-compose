@@ -12,13 +12,34 @@ mavenPublishing {
   }
 }
 
+@OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
 kotlin {
   js(IR) { browser() }
+  wasmJs { browser() }
+
+  applyDefaultHierarchyTemplate()
 
   sourceSets {
-    commonMain.dependencies {
-      implementation(kotlin("stdlib-js"))
-      implementation(npm("maplibre-gl", libs.versions.maplibre.js.get()))
+    // Create an intermediate source set for code shared between JS and WasmJS
+    val jsAndWasmJsMain by creating { dependsOn(commonMain.get()) }
+
+    jsMain {
+      dependsOn(jsAndWasmJsMain)
+      dependencies {
+        implementation(kotlin("stdlib-js"))
+        implementation(npm("maplibre-gl", libs.versions.maplibre.js.get()))
+        // kotlinx-browser provides org.w3c.dom types
+        api(libs.kotlinx.browser)
+      }
+    }
+
+    wasmJsMain {
+      dependsOn(jsAndWasmJsMain)
+      dependencies {
+        implementation(npm("maplibre-gl", libs.versions.maplibre.js.get()))
+        // kotlinx-browser provides org.w3c.dom types
+        api(libs.kotlinx.browser)
+      }
     }
 
     commonTest.dependencies {

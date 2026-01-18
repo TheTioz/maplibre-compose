@@ -7,5 +7,8 @@ import org.jetbrains.skiko.wasm.onWasmReady
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-  onWasmReady { ComposeViewport(document.body!!) { DemoApp() } }
+  onWasmReady {
+    println("Running Demo App on JavaScript")
+    ComposeViewport(document.body!!) { DemoApp() }
+  }
 }

@@ -2,7 +2,6 @@
 
 package org.maplibre.kmp.js.stylespec.sources
 
-import kotlin.js.Json
 import org.maplibre.kmp.js.stylespec.Expression
 
 /**
@@ -78,7 +77,7 @@ public external interface GeoJSONSourceSpecification : SourceSpecification {
    *
    * Example: `{"sum": ["+", ["get", "scalerank"]]}`.
    */
-  public var clusterProperties: Json?
+  public var clusterProperties: JsAny?
 
   /** Whether to calculate line distance metrics. Required for line layers with gradient. */
   public var lineMetrics: Boolean?
