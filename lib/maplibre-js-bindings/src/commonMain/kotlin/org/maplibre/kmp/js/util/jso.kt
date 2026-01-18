@@ -1,5 +1,7 @@
 package org.maplibre.kmp.js.util
 
-internal fun <T : Any> jso(): T = js("({})") as T
+private fun createEmptyJsObject(): JsAny = js("({})")
 
-internal inline fun <T : Any> jso(block: T.() -> Unit): T = jso<T>().apply(block)
+internal inline fun <T : JsAny> jso(): T = createEmptyJsObject().unsafeCast<T>()
+
+internal inline fun <T : JsAny> jso(block: T.() -> Unit): T = jso<T>().apply(block)

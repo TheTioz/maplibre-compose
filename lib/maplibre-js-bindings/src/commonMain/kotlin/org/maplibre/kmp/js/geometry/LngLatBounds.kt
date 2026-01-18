@@ -34,5 +34,5 @@ public external class LngLatBounds(sw: LngLat, ne: LngLat) {
 
   public fun setNorthEast(lngLat: LngLat): LngLatBounds
 
-  public fun toArray(): Array<DoubleArray>
+  public fun toArray(): JsArray<JsArray<JsNumber>>
 }

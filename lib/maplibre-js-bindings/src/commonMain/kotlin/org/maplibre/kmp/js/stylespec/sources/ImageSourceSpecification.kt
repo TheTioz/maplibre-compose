@@ -12,5 +12,5 @@ public external interface ImageSourceSpecification : SourceSpecification {
    * Corners of image specified in longitude, latitude pairs. Corners order:
    * [topLeft, topRight, bottomRight, bottomLeft] Each corner is [longitude, latitude]
    */
-  public var coordinates: Array<Array<Double>>
+  public var coordinates: JsArray<JsArray<JsNumber>>
 }

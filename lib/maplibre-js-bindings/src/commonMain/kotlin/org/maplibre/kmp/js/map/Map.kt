@@ -35,7 +35,7 @@ public external class Map public constructor(options: MapOptions) {
   public val touchPitch: TwoFingersTouchPitchHandler
   public val touchZoomRotate: TwoFingersTouchZoomRotateHandler
 
-  public fun setStyle(style: dynamic)
+  public fun setStyle(style: JsAny?)
 
   public fun remove()
 
@@ -67,7 +67,7 @@ public external class Map public constructor(options: MapOptions) {
 
   public fun setMinPitch(min: Double)
 
-  public fun setMaxBounds(bounds: Array<DoubleArray>?)
+  public fun setMaxBounds(bounds: JsArray<JsArray<JsNumber>>?)
 
   public fun jumpTo(options: JumpToOptions)
 
@@ -102,12 +102,12 @@ public external class Map public constructor(options: MapOptions) {
   public fun queryRenderedFeatures(
     point: Point,
     options: QueryRenderedFeaturesOptions = definedExternally,
-  ): Array<Any>
+  ): JsArray<JsAny>
 
   public fun queryRenderedFeatures(
-    box: Array<Point>,
+    box: JsArray<Point>,
     options: QueryRenderedFeaturesOptions = definedExternally,
-  ): Array<Any>
+  ): JsArray<JsAny>
 
   public fun getBounds(): LngLatBounds
 

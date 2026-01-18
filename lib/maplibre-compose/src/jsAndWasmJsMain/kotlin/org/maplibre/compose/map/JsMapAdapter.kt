@@ -50,6 +50,34 @@ import org.maplibre.spatialk.geojson.Geometry
 import org.maplibre.spatialk.geojson.Position
 import org.w3c.dom.HTMLElement
 
+// Cross-platform utilities
+internal expect fun jsonStringify(obj: JsAny): String
+
+internal expect fun jsonParse(str: String): JsAny
+
+internal expect fun Array<String>.toJsStringArray(): JsArray<JsString>
+
+internal expect fun Array<Point>.toJsPointArray(): JsArray<Point>
+
+internal expect fun createBoundsArray(
+  west: Double,
+  south: Double,
+  east: Double,
+  north: Double,
+): JsArray<JsArray<JsNumber>>
+
+// JsArray extension for iteration
+private fun <T : JsAny?> JsArray<T>.toListOfAny(): List<JsAny> {
+  val result = mutableListOf<JsAny>()
+  for (i in 0 until this.length) {
+    val item = this[i]
+    if (item != null) {
+      result.add(item)
+    }
+  }
+  return result
+}
+
 internal class JsMapAdapter(
   parent: HTMLElement,
   internal var layoutDir: LayoutDirection,
@@ -75,18 +103,19 @@ internal class JsMapAdapter(
     impl.on("moveend") { callbacks.onCameraMoveEnded(this) }
 
     impl.on("movestart") {
-      val event = it.unsafeCast<MapLibreEvent<Any?>>()
+      val jsEvent = it.unsafeCast<JsAny>()
+      val event = jsEvent.unsafeCast<MapLibreEvent<JsAny?>>()
       if (event.originalEvent != null) callbacks.onCameraMoveStarted(this, CameraMoveReason.GESTURE)
       else callbacks.onCameraMoveStarted(this, CameraMoveReason.PROGRAMMATIC)
     }
 
     impl.on("click") {
-      val event = it.unsafeCast<MapMouseEvent>()
+      val event = it.unsafeCast<JsAny>().unsafeCast<MapMouseEvent>()
       callbacks.onClick(this, event.lngLat.toPosition(), event.point.toDpOffset())
     }
 
     impl.on("contextmenu") {
-      val event = it.unsafeCast<MapMouseEvent>()
+      val event = it.unsafeCast<JsAny>().unsafeCast<MapMouseEvent>()
       callbacks.onLongClick(this, event.lngLat.toPosition(), event.point.toDpOffset())
     }
   }
@@ -101,8 +130,8 @@ internal class JsMapAdapter(
     if (style == lastBaseStyle) return
     lastBaseStyle = style
     when (style) {
-      is BaseStyle.Json -> impl.setStyle(JSON.parse(style.json))
-      is BaseStyle.Uri -> impl.setStyle(style.uri)
+      is BaseStyle.Json -> impl.setStyle(jsonParse(style.json))
+      is BaseStyle.Uri -> impl.setStyle(style.uri.toJsString())
     }
     callbacks.onStyleChanged(this, JsStyle(impl))
   }
@@ -124,11 +153,7 @@ internal class JsMapAdapter(
   }
 
   override fun setCameraBoundingBox(boundingBox: BoundingBox?) {
-    impl.setMaxBounds(
-      boundingBox?.let {
-        arrayOf(doubleArrayOf(it.west, it.south), doubleArrayOf(it.east, it.north))
-      }
-    )
+    impl.setMaxBounds(boundingBox?.let { createBoundsArray(it.west, it.south, it.east, it.north) })
   }
 
   override fun getVisibleBoundingBox(): BoundingBox {
@@ -397,11 +422,13 @@ internal class JsMapAdapter(
       .queryRenderedFeatures(
         offset.toPoint(),
         QueryRenderedFeaturesOptions(
-          layers = layerIds?.toTypedArray(),
+          layers = layerIds?.toTypedArray()?.toJsStringArray(),
           filter = null, // TODO
         ),
       )
-      .map { Feature.fromJson(JSON.stringify(it)) }
+      .toListOfAny()
+      .map { jsonStringify(it) }
+      .map { Feature.fromJson(it) }
   }
 
   override fun queryRenderedFeatures(
@@ -412,15 +439,18 @@ internal class JsMapAdapter(
     return impl
       .queryRenderedFeatures(
         arrayOf(
-          Point(rect.left.value.toDouble(), rect.bottom.value.toDouble()),
-          Point(rect.right.value.toDouble(), rect.top.value.toDouble()),
-        ),
+            Point(rect.left.value.toDouble(), rect.bottom.value.toDouble()),
+            Point(rect.right.value.toDouble(), rect.top.value.toDouble()),
+          )
+          .toJsPointArray(),
         QueryRenderedFeaturesOptions(
-          layers = layerIds?.toTypedArray(),
+          layers = layerIds?.toTypedArray()?.toJsStringArray(),
           filter = null, // TODO
         ),
       )
-      .map { Feature.fromJson(JSON.stringify(it)) }
+      .toListOfAny()
+      .map { jsonStringify(it) }
+      .map { Feature.fromJson(it) }
   }
 
   override fun metersPerDpAtLatitude(latitude: Double): Double {

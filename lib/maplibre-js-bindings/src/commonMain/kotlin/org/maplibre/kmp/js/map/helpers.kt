@@ -4,6 +4,7 @@ import org.maplibre.kmp.js.geometry.LngLat
 import org.maplibre.kmp.js.geometry.Point
 import org.maplibre.kmp.js.stylespec.Expression
 import org.maplibre.kmp.js.util.jso
+import org.maplibre.kmp.js.util.jsStringArrayOf
 import org.w3c.dom.HTMLElement
 
 public fun CameraOptions(around: LngLat? = null, pitch: Double? = null): CameraOptions = jso {
@@ -110,7 +111,7 @@ public fun MapOptions(
 ): MapOptions = jso {
   this.container = container
   if (disableAttributionControl) {
-    this.attributionControl = false
+    this.attributionControl = false.toJsBoolean()
   }
 }
 
@@ -127,8 +128,8 @@ public fun PaddingOptions(
 }
 
 public fun QueryRenderedFeaturesOptions(
-  availableImages: Array<String>? = null,
-  layers: Array<String>? = null,
+  availableImages: JsArray<JsString>? = null,
+  layers: JsArray<JsString>? = null,
   filter: Expression? = null,
   validate: Boolean? = null,
 ): QueryRenderedFeaturesOptions = jso {
@@ -137,6 +138,24 @@ public fun QueryRenderedFeaturesOptions(
   filter?.let { this.filter = it }
   validate?.let { this.validate = it }
 }
+
+/**
+ * Creates a QueryRenderedFeaturesOptions with Kotlin-friendly parameters.
+ *
+ * @param layers List of layer IDs to query (e.g., listOf("roads", "buildings"))
+ * @param filter Expression filter to apply
+ */
+public fun QueryRenderedFeaturesOptions(
+  availableImages: List<String>? = null,
+  layers: List<String>? = null,
+  filter: Expression? = null,
+  validate: Boolean? = null,
+): QueryRenderedFeaturesOptions = QueryRenderedFeaturesOptions(
+  availableImages = availableImages?.let { jsStringArrayOf(*it.toTypedArray()) },
+  layers = layers?.let { jsStringArrayOf(*it.toTypedArray()) },
+  filter = filter,
+  validate = validate,
+)
 
 public fun CameraForBoundsOptions(
   maxZoom: Double? = null,

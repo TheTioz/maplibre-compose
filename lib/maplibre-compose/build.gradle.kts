@@ -36,6 +36,8 @@ kotlin {
 
   js(IR) { browser() }
 
+  @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class) wasmJs { browser() }
+
   applyDefaultHierarchyTemplate()
 
   sourceSets {
@@ -60,7 +62,7 @@ kotlin {
       dependsOn(commonMain.get())
       desktopMain.dependsOn(this)
       iosMain.get().dependsOn(this)
-      jsMain.get().dependsOn(this)
+      // jsMain and wasmJsMain depend on skiaMain via jsAndWasmJsMain
     }
 
     // used to expose APIs only available on targets backed by MapLibre Native
@@ -90,7 +92,16 @@ kotlin {
       }
     }
 
-    jsMain { dependencies { implementation(project(":lib:maplibre-js-bindings")) } }
+    // Intermediate source set for code shared between JS and WasmJS targets
+    val jsAndWasmJsMain by creating {
+      dependsOn(commonMain.get())
+      dependsOn(named("skiaMain").get())
+      dependencies { implementation(project(":lib:maplibre-js-bindings")) }
+    }
+
+    jsMain { dependsOn(jsAndWasmJsMain) }
+
+    wasmJsMain { dependsOn(jsAndWasmJsMain) }
 
     commonTest.dependencies {
       implementation(kotlin("test"))
