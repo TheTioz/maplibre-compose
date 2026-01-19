@@ -99,6 +99,7 @@ internal class DesktopMapAdapter(internal var callbacks: MapAdapter.Callbacks) :
           map.loadStyleURL(style.uri)
         }
       is BaseStyle.Json -> map.loadStyleJSON(style.json)
+      is BaseStyle.Resource -> return // Resource should be resolved before reaching here
     }
 
     callbacks.onStyleChanged(this, DesktopStyle(map))

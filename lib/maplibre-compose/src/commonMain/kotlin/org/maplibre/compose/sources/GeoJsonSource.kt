@@ -2,7 +2,12 @@ package org.maplibre.compose.sources
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.json.JsonObject
 import org.maplibre.compose.expressions.ast.Expression
 import org.maplibre.compose.expressions.value.ExpressionValue
@@ -40,7 +45,37 @@ public sealed interface GeoJsonData {
   public data class JsonString(val json: String) : GeoJsonData
 
   public data class Features(val geoJson: GeoJsonObject) : GeoJsonData
+
+  /**
+   * GeoJSON data loaded from a Compose resource.
+   *
+   * Use this to load GeoJSON data from your app's `composeResources` directory.
+   *
+   * Example:
+   * ```kotlin
+   * GeoJsonData.Resource { Res.readBytes("files/data/stations.geojson") }
+   * ```
+   *
+   * @param loader A suspend function that returns the GeoJSON content as bytes. Typically this is a
+   *   call to `Res.readBytes()` from your app's generated `Res` object.
+   */
+  public class Resource(public val loader: suspend () -> ByteArray) : GeoJsonData {
+    override fun equals(other: Any?): Boolean = this === other
+
+    override fun hashCode(): Int = loader.hashCode()
+  }
 }
+
+/**
+ * Resolves [GeoJsonData] to a non-resource variant that can be passed to the native map.
+ * - [GeoJsonData.Resource] is loaded and converted to [GeoJsonData.JsonString]
+ * - Other variants are returned unchanged
+ */
+public suspend fun GeoJsonData.resolve(): GeoJsonData =
+  when (this) {
+    is GeoJsonData.Resource -> GeoJsonData.JsonString(loader().decodeToString())
+    else -> this
+  }
 
 /**
  * @param minZoom Minimum zoom level at which to create vector tiles (lower means more field of view
@@ -121,10 +156,15 @@ public data class GeoJsonOptions(
 public fun rememberGeoJsonSource(
   data: GeoJsonData,
   options: GeoJsonOptions = GeoJsonOptions(),
-): GeoJsonSource =
-  key(options) {
+): GeoJsonSource {
+  // Resolve resource-based data to their content
+  var resolvedData by remember { mutableStateOf(data) }
+  LaunchedEffect(data) { resolvedData = data.resolve() }
+
+  return key(options) {
     rememberUserSource(
-      factory = { GeoJsonSource(id = it, data = data, options = options) },
-      update = { setData(data) },
+      factory = { GeoJsonSource(id = it, data = resolvedData, options = options) },
+      update = { setData(resolvedData) },
     )
   }
+}
