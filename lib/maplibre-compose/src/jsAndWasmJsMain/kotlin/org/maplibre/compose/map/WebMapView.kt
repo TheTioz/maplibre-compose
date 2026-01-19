@@ -16,6 +16,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.browser.document
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.style.SafeStyle
+import org.maplibre.compose.style.rememberResolvedStyle
 import org.maplibre.kmp.js.util.getVersion
 import org.w3c.dom.HTMLElement
 
@@ -51,6 +52,8 @@ internal fun WebMapView(
 ) {
   var maybeMap by remember { mutableStateOf<JsMapAdapter?>(null) }
 
+  val effectiveStyle = rememberResolvedStyle(style)
+
   val layoutDir = LocalLayoutDirection.current
   val density = LocalDensity.current
 
@@ -73,7 +76,7 @@ internal fun WebMapView(
       val map =
         maybeMap
           ?: JsMapAdapter(element, layoutDir, density, callbacks, logger).also { maybeMap = it }
-      map.setBaseStyle(style)
+      map.setBaseStyle(effectiveStyle)
       map.layoutDir = layoutDir
       map.density = density
       map.callbacks = callbacks

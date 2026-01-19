@@ -18,6 +18,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.style.SafeStyle
+import org.maplibre.compose.style.rememberResolvedStyle
 
 @Composable
 internal actual fun ComposableMapView(
@@ -60,6 +61,8 @@ internal fun AndroidMapView(
   var currentMapView by remember { mutableStateOf<MapView?>(null) }
   var currentMap by remember { mutableStateOf<AndroidMapAdapter?>(null) }
 
+  val effectiveStyle = rememberResolvedStyle(style)
+
   MapViewLifecycleEffect(currentMapView, rememberedStyle)
 
   // load these ahead of time so the factory doesn't capture the entire options object
@@ -89,7 +92,7 @@ internal fun AndroidMapView(
                   layoutDir = layoutDir,
                   density = density,
                   callbacks = callbacks,
-                  baseStyle = style,
+                  baseStyle = effectiveStyle,
                   logger = logger,
                 )
 
@@ -103,7 +106,7 @@ internal fun AndroidMapView(
         map.density = density
         map.callbacks = callbacks
         map.logger = logger
-        map.setBaseStyle(style)
+        map.setBaseStyle(effectiveStyle)
         update(map)
       },
       onReset = {

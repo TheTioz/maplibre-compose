@@ -132,6 +132,7 @@ internal class JsMapAdapter(
     when (style) {
       is BaseStyle.Json -> impl.setStyle(jsonParse(style.json))
       is BaseStyle.Uri -> impl.setStyle(style.uri.toJsString())
+      is BaseStyle.Resource -> return // Resource should be resolved before reaching here
     }
     callbacks.onStyleChanged(this, JsStyle(impl))
   }

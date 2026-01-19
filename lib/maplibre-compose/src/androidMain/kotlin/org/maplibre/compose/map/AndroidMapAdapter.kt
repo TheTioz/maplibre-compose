@@ -103,6 +103,7 @@ internal class AndroidMapAdapter(
       when (style) {
         is BaseStyle.Uri -> MlnStyle.Builder().fromUri(style.uri.correctedAndroidUri())
         is BaseStyle.Json -> MlnStyle.Builder().fromJson(style.json)
+        is BaseStyle.Resource -> return // Resource should be resolved before reaching here
       }
 
     map.setStyle(builder) { style ->

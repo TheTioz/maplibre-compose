@@ -226,6 +226,7 @@ internal class IosMapAdapter(
     when (style) {
       is BaseStyle.Uri -> mapView.setStyleURL(NSURL(string = style.uri))
       is BaseStyle.Json -> mapView.setStyleJSON(style.json)
+      is BaseStyle.Resource -> {} // Resource should be resolved before reaching here
     }
   }
 

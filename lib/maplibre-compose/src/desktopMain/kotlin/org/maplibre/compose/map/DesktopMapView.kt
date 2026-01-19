@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.style.SafeStyle
+import org.maplibre.compose.style.rememberResolvedStyle
 import org.maplibre.kmp.native.map.MapCanvas
 import org.maplibre.kmp.native.map.MapControls
 
@@ -52,6 +53,8 @@ internal fun DesktopMapView(
   val currentOnReset by rememberUpdatedState(onReset)
   var currentMapAdapter by remember { mutableStateOf<DesktopMapAdapter?>(null) }
 
+  val effectiveStyle = rememberResolvedStyle(style)
+
   SwingPanel(
     background = Color.Transparent,
     factory = {
@@ -69,7 +72,7 @@ internal fun DesktopMapView(
           controls.enable()
           adapter.map = map
           adapter.mapControls = controls
-          adapter.setBaseStyle(style)
+          adapter.setBaseStyle(effectiveStyle)
           @Suppress("AssignedValueIsNeverRead") // It is read
           currentMapAdapter = adapter
         },
@@ -78,7 +81,7 @@ internal fun DesktopMapView(
     update = { _ ->
       currentMapAdapter?.let { adapter ->
         adapter.callbacks = callbacks
-        adapter.setBaseStyle(style)
+        adapter.setBaseStyle(effectiveStyle)
         update(adapter)
       }
     },

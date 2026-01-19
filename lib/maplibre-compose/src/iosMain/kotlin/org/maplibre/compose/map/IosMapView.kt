@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.UIKitView
 import co.touchlab.kermit.Logger
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.style.SafeStyle
+import org.maplibre.compose.style.rememberResolvedStyle
 import org.maplibre.compose.util.MeasuredBox
 import org.maplibre.compose.util.afterConsuming
 import platform.CoreGraphics.CGRectMake
@@ -59,6 +60,8 @@ internal fun IosMapView(
   logger: Logger?,
   callbacks: MapAdapter.Callbacks,
 ) {
+  val effectiveStyle = rememberResolvedStyle(style)
+
   var consumedInsets by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
   val insetPadding = WindowInsets.safeDrawing.afterConsuming(consumedInsets).asPaddingValues()
   MeasuredBox(
@@ -82,9 +85,12 @@ internal fun IosMapView(
             height = height.value.toDouble(),
           )
         val mapView =
-          when (style) {
-            is BaseStyle.Uri -> MLNMapView(frame = frame, styleURL = NSURL(string = style.uri))
-            is BaseStyle.Json -> MLNMapView(frame = frame, styleJSON = style.json)
+          when (effectiveStyle) {
+            is BaseStyle.Uri ->
+              MLNMapView(frame = frame, styleURL = NSURL(string = effectiveStyle.uri))
+            is BaseStyle.Json -> MLNMapView(frame = frame, styleJSON = effectiveStyle.json)
+            is BaseStyle.Resource ->
+              MLNMapView(frame = frame, styleJSON = "") // Shouldn't happen - resolved above
           }
         currentMap =
           IosMapAdapter(
@@ -106,7 +112,7 @@ internal fun IosMapView(
         map.insetPadding = insetPadding
         map.callbacks = callbacks
         map.logger = logger
-        map.setBaseStyle(style)
+        map.setBaseStyle(effectiveStyle)
         update(map)
       },
       onReset = {
