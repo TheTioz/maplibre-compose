@@ -53,13 +53,13 @@ kotlin {
   jvm("desktop") { compilerOptions { jvmTarget = project.getJvmTarget() } }
 
   js(IR) {
-    browser { commonWebpackConfig { outputFileName = "app.js" } }
+    browser { commonWebpackConfig { outputFileName = "app-js.js" } }
     binaries.executable()
   }
 
   @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
   wasmJs {
-    browser { commonWebpackConfig { outputFileName = "app.js" } }
+    browser { commonWebpackConfig { outputFileName = "app-wasm.js" } }
     binaries.executable()
   }
 
