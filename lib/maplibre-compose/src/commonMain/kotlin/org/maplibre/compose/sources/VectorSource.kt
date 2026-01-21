@@ -1,7 +1,12 @@
 package org.maplibre.compose.sources
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.json.JsonObject
 import org.maplibre.compose.expressions.ast.Expression
 import org.maplibre.compose.expressions.dsl.const
@@ -46,6 +51,27 @@ public expect class VectorSource : Source {
 @Composable
 public fun rememberVectorSource(uri: String): VectorSource =
   key(uri) { rememberUserSource(factory = { VectorSource(id = it, uri = uri) }, update = {}) }
+
+/** Remember a new [VectorSource] from the given [TileJsonData]. */
+@Composable
+public fun rememberVectorSource(data: TileJsonData): VectorSource {
+  // Resolve resource-based data to their content
+  var resolvedData by remember { mutableStateOf(data) }
+  LaunchedEffect(data) { resolvedData = data.resolve() }
+
+  return key(resolvedData) {
+    rememberUserSource(
+      factory = {
+        when (val d = resolvedData) {
+          is TileJsonData.Uri -> VectorSource(id = it, uri = d.uri)
+          is TileJsonData.JsonString -> VectorSource(id = it, uri = "data:application/json,${d.json}")
+          is TileJsonData.Resource -> VectorSource(id = it, uri = "") // Should be resolved
+        }
+      },
+      update = {},
+    )
+  }
+}
 
 @Composable
 public fun rememberVectorSource(

@@ -6,6 +6,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
 internal actual fun IntArray.toImageBitmap(width: Int, height: Int): ImageBitmap {
@@ -24,4 +25,15 @@ internal actual fun IntArray.toImageBitmap(width: Int, height: Int): ImageBitmap
     rowBytes = info.minRowBytes,
   )
   return bmp.asComposeImageBitmap()
+}
+
+internal actual fun ByteArray.decodeToImageBitmap(): ImageBitmap {
+  return Image.makeFromEncoded(this).toComposeImageBitmap()
+}
+
+private fun Image.toComposeImageBitmap(): ImageBitmap {
+  val bitmap = Bitmap()
+  bitmap.allocPixels(ImageInfo.makeN32Premul(width, height))
+  readPixels(bitmap, 0, 0)
+  return bitmap.asComposeImageBitmap()
 }

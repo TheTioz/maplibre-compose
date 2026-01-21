@@ -1,7 +1,12 @@
 package org.maplibre.compose.sources
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 /** A map data source of tiled map pictures. */
 public expect class RasterSource : Source {
@@ -42,6 +47,32 @@ public fun rememberRasterSource(
       update = {},
     )
   }
+
+/** Remember a new [RasterSource] with the given [tileSize] from the given [TileJsonData]. */
+@Composable
+public fun rememberRasterSource(
+  data: TileJsonData,
+  tileSize: Int = SourceDefaults.RASTER_TILE_SIZE,
+): RasterSource {
+  // Resolve resource-based data to their content
+  var resolvedData by remember { mutableStateOf(data) }
+  LaunchedEffect(data) { resolvedData = data.resolve() }
+
+  return key(resolvedData, tileSize) {
+    rememberUserSource(
+      factory = {
+        when (val d = resolvedData) {
+          is TileJsonData.Uri -> RasterSource(id = it, uri = d.uri, tileSize = tileSize)
+          is TileJsonData.JsonString ->
+            RasterSource(id = it, uri = "data:application/json,${d.json}", tileSize = tileSize)
+          is TileJsonData.Resource ->
+            RasterSource(id = it, uri = "", tileSize = tileSize) // Should be resolved
+        }
+      },
+      update = {},
+    )
+  }
+}
 
 @Composable
 public fun rememberRasterSource(
