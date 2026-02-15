@@ -43,6 +43,8 @@ kotlin {
   sourceSets {
     val desktopMain by getting
 
+    all { languageSettings { optIn("kotlin.js.ExperimentalWasmJsInterop") } }
+
     listOf(iosMain, iosArm64Main, iosSimulatorArm64Main).forEach {
       it { languageSettings { optIn("kotlinx.cinterop.ExperimentalForeignApi") } }
     }

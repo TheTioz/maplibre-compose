@@ -2,22 +2,22 @@ package org.maplibre.compose.material3.util
 
 import androidx.compose.ui.text.intl.Locale
 
+@JsFun(
+  "(locale, maxFractionDigits) => new Intl.NumberFormat(locale, { maximumFractionDigits: maxFractionDigits })"
+)
+private external fun createNumberFormat(locale: String, maxFractionDigits: Int): JsAny
+
+@JsFun("(formatter, value) => formatter.format(value)")
+private external fun formatNumber(formatter: JsAny, value: Double): String
+
 internal actual class NumberFormatter
 actual constructor(locale: Locale, maximumFractionDigits: Int) {
 
-  private val maxFractionDigits = maximumFractionDigits.coerceAtMost(100)
+  private val format =
+    createNumberFormat(
+      locale = locale.toLanguageTag(),
+      maxFractionDigits = maximumFractionDigits.coerceAtMost(100),
+    )
 
-  actual fun format(value: Number): String {
-    val doubleValue = value.toDouble()
-    val formatted = doubleValue.toString()
-
-    // Simple formatting: limit fraction digits
-    val dotIndex = formatted.indexOf('.')
-    if (dotIndex < 0 || maxFractionDigits <= 0) {
-      return if (dotIndex >= 0) formatted.substring(0, dotIndex) else formatted
-    }
-
-    val endIndex = minOf(dotIndex + maxFractionDigits + 1, formatted.length)
-    return formatted.substring(0, endIndex)
-  }
+  actual fun format(value: Number): String = formatNumber(format, value.toDouble())
 }
