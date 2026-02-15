@@ -13,12 +13,12 @@ bindings.
 
 ### 1. Build Configuration
 
-**File:**
-[build.gradle.kts](file:///home/tioz/programming/maplibre-compose-dev/maplibre-compose/lib/maplibre-js-bindings/build.gradle.kts)
+**File:** `lib/maplibre-js-bindings/build.gradle.kts`
 
 - Added `wasmJs { browser() }` target
 - Added `kotlinx-browser` dependency for Wasm (provides `org.w3c.dom` types)
 - Created intermediate `jsAndWasmJsMain` source set
+- Added source-set opt-in for `kotlin.js.ExperimentalWasmJsInterop`
 
 ---
 
@@ -99,6 +99,27 @@ internal inline fun <T : JsAny> jso(): T = createEmptyJsObject().unsafeCast<T>()
 
 ---
 
+### 7. API Compatibility Follow-up
+
+After introducing `JsArray`-based signatures, Kotlin/JS overload erasure caused
+conflicts when trying to keep old `Array` overloads in some builders.
+
+For `Map` helper ergonomics, we now provide:
+
+- Explicit non-shadowing helpers:
+  - `setStyleString(...)`
+  - `setMaxBoundsArray(...)`
+  - `queryRenderedFeaturesBox(...)`
+- Backward-compatible aliases for existing call sites:
+  - `setStyle(...)`
+  - `setMaxBounds(...)`
+  - `queryRenderedFeatures(...)`
+
+These aliases are kept for source compatibility and intentionally suppress
+`EXTENSION_SHADOWED_BY_MEMBER` where needed.
+
+---
+
 ## Files Modified
 
 | File                     | Changes                                          |
@@ -118,6 +139,7 @@ internal inline fun <T : JsAny> jso(): T = createEmptyJsObject().unsafeCast<T>()
 | `stylespec/helpers.kt`   | Changed Expression typealias, added helpers      |
 | `util/jso.kt`            | Moved `js()` to top-level function               |
 | `util/JsArrayHelpers.kt` | Added JsArray construction helpers               |
+| `map/helpers.kt`         | Added explicit helper names + compatibility aliases |
 
 ---
 
@@ -273,13 +295,7 @@ val literalArray = literal(jsStringArrayOf("a", "b", "c"))
 | Expression helpers       | ✅ Added type-safe builder functions             |
 | JsArray helpers          | ✅ Added construction helpers (no conversion)    |
 
-### Remaining Warnings
+### Interop Opt-in
 
-Opt-in warnings for `@ExperimentalWasmJsInterop` can be suppressed by adding to
-build.gradle.kts:
-
-```kotlin
-kotlin.sourceSets.all {
-  languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop")
-}
-```
+`kotlin.js.ExperimentalWasmJsInterop` opt-in is already configured in
+`lib/maplibre-js-bindings/build.gradle.kts` for all source sets.

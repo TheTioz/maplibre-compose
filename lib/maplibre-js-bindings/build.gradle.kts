@@ -20,6 +20,8 @@ kotlin {
   applyDefaultHierarchyTemplate()
 
   sourceSets {
+    all { languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop") }
+
     // Create an intermediate source set for code shared between JS and WasmJS
     val jsAndWasmJsMain by creating { dependsOn(commonMain.get()) }
 
