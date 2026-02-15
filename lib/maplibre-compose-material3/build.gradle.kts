@@ -33,6 +33,8 @@ kotlin {
   applyDefaultHierarchyTemplate()
 
   sourceSets {
+    all { languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop") }
+
     commonMain.dependencies {
       api(libs.alchemist)
       implementation(compose.material3)

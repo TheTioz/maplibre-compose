@@ -4,6 +4,7 @@ import org.maplibre.kmp.js.geometry.LngLat
 import org.maplibre.kmp.js.geometry.Point
 import org.maplibre.kmp.js.stylespec.Expression
 import org.maplibre.kmp.js.util.jso
+import org.maplibre.kmp.js.util.jsNumberArrayOf
 import org.maplibre.kmp.js.util.jsStringArrayOf
 import org.w3c.dom.HTMLElement
 
@@ -176,3 +177,52 @@ public fun CameraForBoundsOptions(
   center?.let { this.center = it }
   zoom?.let { this.zoom = it }
 }
+
+/** Sets style from a Kotlin [String] without relying on JS member overload resolution. */
+public fun Map.setStyleString(style: String): Unit = setStyle(style.toJsString())
+
+/** Backward-compatible alias kept for source compatibility. */
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
+public fun Map.setStyle(style: String): Unit = setStyleString(style)
+
+/** Sets max bounds from Kotlin arrays without requiring manual JsArray conversion. */
+public fun Map.setMaxBoundsArray(bounds: Array<DoubleArray>?): Unit =
+  setMaxBounds(
+    bounds?.let {
+      val jsBounds = JsArray<JsArray<JsNumber>>()
+      it.forEachIndexed { index, pair -> jsBounds[index] = jsNumberArrayOf(*pair) }
+      jsBounds
+    }
+  )
+
+/** Backward-compatible alias kept for source compatibility. */
+public fun Map.setMaxBounds(bounds: Array<DoubleArray>?): Unit = setMaxBoundsArray(bounds)
+
+/** Queries rendered features with a Kotlin array box. */
+public fun Map.queryRenderedFeaturesBox(
+  box: Array<Point>,
+  options: QueryRenderedFeaturesOptions,
+): JsArray<JsAny> {
+  val jsBox = JsArray<Point>()
+  box.forEachIndexed { index, point -> jsBox[index] = point }
+  return queryRenderedFeatures(box = jsBox, options = options)
+}
+
+/** Queries rendered features with a Kotlin array box and default options. */
+public fun Map.queryRenderedFeaturesBox(box: Array<Point>): JsArray<JsAny> {
+  val jsBox = JsArray<Point>()
+  box.forEachIndexed { index, point -> jsBox[index] = point }
+  return queryRenderedFeatures(box = jsBox)
+}
+
+/** Backward-compatible alias kept for source compatibility. */
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
+public fun Map.queryRenderedFeatures(
+  box: Array<Point>,
+  options: QueryRenderedFeaturesOptions,
+): JsArray<JsAny> = queryRenderedFeaturesBox(box, options)
+
+/** Backward-compatible alias kept for source compatibility. */
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
+public fun Map.queryRenderedFeatures(box: Array<Point>): JsArray<JsAny> =
+  queryRenderedFeaturesBox(box)
