@@ -150,7 +150,8 @@ you'll need to update your code to work with the new types.
 
 ### Array Type Changes
 
-All JavaScript array types have changed from Kotlin `Array<T>` to `JsArray<JsT>`:
+All JavaScript array types have changed from Kotlin `Array<T>` to
+`JsArray<JsT>`:
 
 **Before (JS-only):**
 

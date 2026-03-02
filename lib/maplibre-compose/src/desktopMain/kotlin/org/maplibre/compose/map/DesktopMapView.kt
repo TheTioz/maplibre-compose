@@ -16,6 +16,14 @@ import org.maplibre.compose.style.SafeStyle
 import org.maplibre.compose.style.rememberResolvedStyle
 import org.maplibre.kmp.native.map.MapCanvas
 import org.maplibre.kmp.native.map.MapControls
+import org.maplibre.kmp.native.map.ResourceOptions
+
+private const val DESKTOP_ASSET_PATH_PROPERTY = "org.maplibre.compose.desktop.assetPath"
+
+private fun getDesktopResourceOptions(): ResourceOptions {
+  val assetPath = System.getProperty(DESKTOP_ASSET_PATH_PROPERTY)?.trim().orEmpty()
+  return if (assetPath.isEmpty()) ResourceOptions() else ResourceOptions(assetPath = assetPath)
+}
 
 @Composable
 internal actual fun ComposableMapView(
@@ -61,6 +69,7 @@ internal fun DesktopMapView(
       val adapter = DesktopMapAdapter(callbacks)
       MapCanvas(
         mapObserver = adapter,
+        resourceOptions = getDesktopResourceOptions(),
         onMapReady = { map, canvas ->
           val controls =
             MapControls(
