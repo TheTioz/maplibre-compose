@@ -62,5 +62,9 @@ enum class OtherStyles(
     displayName = "OpenStreetMaps Carto",
     base = BaseStyle.Resource { Res.readBytes("files/styles/osm-raster.json") },
   ),
+  BundledAssetsPoc(
+    displayName = "Bundled Assets (PoC)",
+    base = BaseStyle.Uri("asset://files/styles/bundled-assets-poc.json"),
+  ),
   Americana(displayName = "Americana", base = BaseStyle.Uri("https://americanamap.org/style.json")),
 }

@@ -1,0 +1,35 @@
+{
+  "version": 8,
+  "name": "Bundled Assets PoC",
+  "center": [
+    2.3522,
+    48.8566
+  ],
+  "zoom": 2.5,
+  "sources": {
+    "poc-points": {
+      "type": "geojson",
+      "data": "asset://files/data/bundled-assets-poc.geojson"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#f5f8fb"
+      }
+    },
+    {
+      "id": "poc-points",
+      "type": "circle",
+      "source": "poc-points",
+      "paint": {
+        "circle-radius": 8,
+        "circle-color": "#1e64d6",
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2
+      }
+    }
+  ]
+}
