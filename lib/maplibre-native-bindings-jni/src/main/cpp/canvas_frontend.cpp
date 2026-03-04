@@ -76,11 +76,11 @@ void CanvasRenderer::setSize(mbgl::Size size) { backend_->setSize(size); }
 void JNICALL
 CanvasRenderer_class::render(JNIEnv* env, jCanvasRenderer renderer) {
   try {
+    auto ptr =
+      java_classes::get<CanvasRenderer_class>().getNativePointer(env, renderer);
+    if (ptr == 0) return;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    auto* frontend = reinterpret_cast<maplibre_jni::CanvasRenderer*>(
-      java_classes::get<CanvasRenderer_class>().getNativePointer(env, renderer)
-    );
-    // TODO: something in here is segfaulting on Linux
+    auto* frontend = reinterpret_cast<maplibre_jni::CanvasRenderer*>(ptr);
     frontend->render();
   } catch (const std::exception& e) {
     smjni::java_exception::translate(env, e);
@@ -90,10 +90,11 @@ CanvasRenderer_class::render(JNIEnv* env, jCanvasRenderer renderer) {
 void JNICALL
 CanvasRenderer_class::runOnce(JNIEnv* env, jCanvasRenderer renderer) {
   try {
+    auto ptr =
+      java_classes::get<CanvasRenderer_class>().getNativePointer(env, renderer);
+    if (ptr == 0) return;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    auto* frontend = reinterpret_cast<maplibre_jni::CanvasRenderer*>(
-      java_classes::get<CanvasRenderer_class>().getNativePointer(env, renderer)
-    );
+    auto* frontend = reinterpret_cast<maplibre_jni::CanvasRenderer*>(ptr);
     frontend->runOnce();
   } catch (const std::exception& e) {
     smjni::java_exception::translate(env, e);
@@ -104,12 +105,12 @@ void JNICALL CanvasRenderer_class::setSize(
   JNIEnv* env, jCanvasRenderer canvasFrontend, jSize size
 ) {
   try {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    auto* renderer = reinterpret_cast<maplibre_jni::CanvasRenderer*>(
-      java_classes::get<CanvasRenderer_class>().getNativePointer(
-        env, canvasFrontend
-      )
+    auto ptr = java_classes::get<CanvasRenderer_class>().getNativePointer(
+      env, canvasFrontend
     );
+    if (ptr == 0) return;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    auto* renderer = reinterpret_cast<maplibre_jni::CanvasRenderer*>(ptr);
     renderer->setSize(maplibre_jni::convertSize(env, size));
   } catch (const std::exception& e) {
     smjni::java_exception::translate(env, e);

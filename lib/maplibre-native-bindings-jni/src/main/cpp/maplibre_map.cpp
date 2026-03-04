@@ -32,8 +32,22 @@ auto withMapWrapper(JNIEnv* env, jMapLibreMap map, Func&& func)
   try {
     auto ptr =
       java_classes::get<MapLibreMap_class>().getNativePointer(env, map);
+    if (ptr == 0) {
+      if constexpr (!std::is_void_v<ReturnType>) {
+        return ReturnType{};
+      } else {
+        return;
+      }
+    }
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     auto* wrapper = reinterpret_cast<MapWrapper*>(ptr);
+    if (wrapper == nullptr || wrapper->map == nullptr) {
+      if constexpr (!std::is_void_v<ReturnType>) {
+        return ReturnType{};
+      } else {
+        return;
+      }
+    }
     return std::forward<Func>(func)(wrapper);
   } catch (const std::exception& e) {
     smjni::java_exception::translate(env, e);

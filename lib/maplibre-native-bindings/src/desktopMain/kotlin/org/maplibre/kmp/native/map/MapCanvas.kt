@@ -26,6 +26,7 @@ public class MapCanvas(
   private var map: MapLibreMap? = null
 
   override fun paint(g: Graphics) {
+    if (!isDisplayable) return
     renderer?.render()
   }
 
@@ -65,18 +66,24 @@ public class MapCanvas(
   }
 
   override fun removeNotify() {
-    super.removeNotify()
-    map?.dispose()
+    val mapToDispose = map
+    val rendererToDispose = renderer
     map = null
-    renderer?.dispose()
     renderer = null
+
+    mapToDispose?.dispose()
+    rendererToDispose?.dispose()
+
+    super.removeNotify()
 
     // HACK: Force a repaint by resizing the window slightly to avoid a ghost map on macoOS.
     val root = SwingUtilities.getWindowAncestor(this)
-    val oWidth = root.width
-    val oHeight = root.height
-    root.size = Dimension(oWidth + 1, oHeight + 1)
-    root.size = Dimension(oWidth, oHeight)
+    if (root != null) {
+      val oWidth = root.width
+      val oHeight = root.height
+      root.size = Dimension(oWidth + 1, oHeight + 1)
+      root.size = Dimension(oWidth, oHeight)
+    }
   }
 
   /**

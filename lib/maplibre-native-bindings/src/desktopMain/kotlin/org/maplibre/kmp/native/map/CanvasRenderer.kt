@@ -12,6 +12,8 @@ public class CanvasRenderer(
   @get:CalledByNative @get:JvmName("getCanvas") internal val canvas: Canvas,
   pixelRatio: Float,
 ) : RendererFrontend {
+  @Volatile private var disposed: Boolean = false
+
   internal val nativePeer =
     AutoCleanPointer(
       new = { alloc(canvas = this, pixelRatio = pixelRatio) },
@@ -23,7 +25,11 @@ public class CanvasRenderer(
   override val nativePointer: Long
     get() = nativePeer.rawPtr
 
-  public fun dispose(): Unit = nativePeer.clean()
+  public fun dispose() {
+    if (disposed) return
+    disposed = true
+    nativePeer.clean()
+  }
 
   public external fun render()
 
@@ -34,14 +40,23 @@ public class CanvasRenderer(
   @Suppress("unused")
   @CalledByNative
   private fun requestCanvasRepaint() {
-    if (!EventQueue.isDispatchThread()) EventQueue.invokeLater { canvas.repaint() }
-    else canvas.repaint()
+    if (disposed || !canvas.isDisplayable) return
+    if (!EventQueue.isDispatchThread()) {
+      EventQueue.invokeLater {
+        if (!disposed && canvas.isDisplayable) canvas.repaint()
+      }
+    } else {
+      canvas.repaint()
+    }
   }
 
   @Suppress("unused")
   @CalledByNative
   private fun requestRunOnce() {
-    EventQueue.invokeLater { runOnce() }
+    if (disposed || !canvas.isDisplayable) return
+    EventQueue.invokeLater {
+      if (!disposed && canvas.isDisplayable) runOnce()
+    }
   }
 
   private companion object Companion {
