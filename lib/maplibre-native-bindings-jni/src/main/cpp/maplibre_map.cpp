@@ -3,17 +3,30 @@
 #include <mbgl/storage/file_source.hpp>
 #include <mbgl/storage/file_source_manager.hpp>
 #include <mbgl/storage/resource_options.hpp>
+#include <mbgl/style/conversion/json.hpp>
+#include <mbgl/style/layer.hpp>
+#include <mbgl/style/layers/circle_layer.hpp>
+#include <mbgl/style/layers/fill_layer.hpp>
+#include <mbgl/style/source.hpp>
+#include <mbgl/style/sources/geojson_source.hpp>
+#include <mbgl/style/sources/geojson_source_impl.hpp>
 #include <mbgl/style/style.hpp>
+#include <mbgl/util/rapidjson.hpp>
 #include <mbgl/util/client_options.hpp>
+#include <mbgl/util/geojson.hpp>
 
 #include <jni.h>
 #include <smjni/java_exception.h>
+#include <smjni/java_string.h>
 
 #include <MapLibreMap_class.h>
 
 #include "conversions.hpp"
 #include "java_classes.hpp"
 #include "jni_map_observer.hpp"
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
 
 #pragma mark - Helpers
 
@@ -55,6 +68,70 @@ auto withMapWrapper(JNIEnv* env, jMapLibreMap map, Func&& func)
   }
 }
 
+namespace {
+
+auto parseGeoJsonOrThrow(const std::string& json) -> mbgl::GeoJSON {
+  try {
+    return mapbox::geojson::parse(json);
+  } catch (const std::exception& e) {
+    throw std::runtime_error(
+      std::string("Failed to parse GeoJSON payload: ") + e.what()
+    );
+  }
+}
+
+auto toClusterIdOrThrow(const mbgl::Feature& feature) -> std::uint32_t {
+  const auto clusterIdIt = feature.properties.find("cluster_id");
+  if (clusterIdIt == feature.properties.end()) {
+    throw std::runtime_error("Feature does not contain a cluster_id property");
+  }
+  const auto& clusterIdValue = clusterIdIt->second;
+  if (clusterIdValue.is<double>()) {
+    return static_cast<std::uint32_t>(clusterIdValue.get<double>());
+  }
+  if (clusterIdValue.is<uint64_t>()) {
+    return static_cast<std::uint32_t>(clusterIdValue.get<uint64_t>());
+  }
+  if (clusterIdValue.is<int64_t>()) {
+    return static_cast<std::uint32_t>(
+      std::max<int64_t>(0, clusterIdValue.get<int64_t>())
+    );
+  }
+  throw std::runtime_error("cluster_id has an unsupported value type");
+}
+
+auto toUint8Clamped(jint value) -> uint8_t {
+  return static_cast<uint8_t>(std::clamp(value, 0, 255));
+}
+
+auto toUint16Clamped(jint value) -> uint16_t {
+  return static_cast<uint16_t>(std::clamp(value, 0, 65535));
+}
+
+auto getGeoJsonSourceOrThrow(mbgl::style::Style& style, const std::string& sourceId)
+  -> mbgl::style::GeoJSONSource* {
+  auto* source = style.getSource(sourceId);
+  if (!source) {
+    throw std::runtime_error("Source '" + sourceId + "' does not exist");
+  }
+  auto* geoJsonSource = source->as<mbgl::style::GeoJSONSource>();
+  if (!geoJsonSource) {
+    throw std::runtime_error("Source '" + sourceId + "' is not a GeoJSON source");
+  }
+  return geoJsonSource;
+}
+
+auto getLayerOrThrow(mbgl::style::Style& style, const std::string& layerId)
+  -> mbgl::style::Layer* {
+  auto* layer = style.getLayer(layerId);
+  if (!layer) {
+    throw std::runtime_error("Layer '" + layerId + "' does not exist");
+  }
+  return layer;
+}
+
+} // namespace
+
 #pragma mark - Rendering
 
 // TODO: wrap StillImageCallback
@@ -87,6 +164,234 @@ MapLibreMap_class::loadStyleJSON(JNIEnv* env, jMapLibreMap map, jstring json) {
   withMapWrapper(env, map, [env, json](auto wrapper) {
     wrapper->map->getStyle().loadJSON(smjni::java_string_to_cpp(env, json));
   });
+}
+
+auto JNICALL MapLibreMap_class::getStyleJSON(JNIEnv* env, jMapLibreMap map)
+  -> jstring {
+  return withMapWrapper(env, map, [env](auto wrapper) {
+    return smjni::java_string_create(env, wrapper->map->getStyle().getJSON())
+      .release();
+  });
+}
+
+void JNICALL MapLibreMap_class::addGeoJsonSource(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring data, jboolean isUri,
+  jint minZoom, jint maxZoom, jint buffer, jdouble tolerance, jboolean lineMetrics,
+  jboolean cluster, jint clusterRadius, jint clusterMaxZoom,
+  jint clusterMinPoints
+) {
+  withMapWrapper(
+    env, map,
+    [env, id, data, isUri, minZoom, maxZoom, buffer, tolerance, lineMetrics,
+     cluster, clusterRadius, clusterMaxZoom, clusterMinPoints](auto wrapper) {
+      auto sourceId = smjni::java_string_to_cpp(env, id);
+      auto sourceData = smjni::java_string_to_cpp(env, data);
+
+      auto options = mbgl::makeMutable<mbgl::style::GeoJSONOptions>();
+      options->minzoom = toUint8Clamped(minZoom);
+      options->maxzoom = toUint8Clamped(maxZoom);
+      options->buffer = toUint16Clamped(buffer);
+      options->tolerance = tolerance;
+      options->lineMetrics = lineMetrics != JNI_FALSE;
+      options->cluster = cluster != JNI_FALSE;
+      options->clusterRadius = toUint16Clamped(clusterRadius);
+      options->clusterMaxZoom = toUint8Clamped(clusterMaxZoom);
+      options->clusterMinPoints = static_cast<size_t>(
+        std::max(clusterMinPoints, 0)
+      );
+
+      auto source =
+        std::make_unique<mbgl::style::GeoJSONSource>(sourceId, std::move(options));
+      if (isUri != JNI_FALSE) source->setURL(sourceData);
+      else source->setGeoJSON(parseGeoJsonOrThrow(sourceData));
+      wrapper->map->getStyle().addSource(std::move(source));
+    }
+  );
+}
+
+void JNICALL MapLibreMap_class::setGeoJsonSourceData(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring data, jboolean isUri
+) {
+  withMapWrapper(env, map, [env, id, data, isUri](auto wrapper) {
+    auto sourceId = smjni::java_string_to_cpp(env, id);
+    auto sourceData = smjni::java_string_to_cpp(env, data);
+    auto& style = wrapper->map->getStyle();
+    auto* source = getGeoJsonSourceOrThrow(style, sourceId);
+    if (isUri != JNI_FALSE) source->setURL(sourceData);
+    else source->setGeoJSON(parseGeoJsonOrThrow(sourceData));
+  });
+}
+
+void JNICALL MapLibreMap_class::removeStyleSource(
+  JNIEnv* env, jMapLibreMap map, jstring id
+) {
+  withMapWrapper(env, map, [env, id](auto wrapper) {
+    auto sourceId = smjni::java_string_to_cpp(env, id);
+    wrapper->map->getStyle().removeSource(sourceId);
+  });
+}
+
+void JNICALL MapLibreMap_class::addCircleLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  withMapWrapper(env, map, [env, id, sourceId, beforeLayerId](auto wrapper) {
+    auto layerId = smjni::java_string_to_cpp(env, id);
+    auto source = smjni::java_string_to_cpp(env, sourceId);
+    std::optional<std::string> before;
+    if (beforeLayerId != nullptr) {
+      before = smjni::java_string_to_cpp(env, beforeLayerId);
+    }
+    wrapper->map->getStyle().addLayer(
+      std::make_unique<mbgl::style::CircleLayer>(layerId, source), before
+    );
+  });
+}
+
+void JNICALL MapLibreMap_class::addFillLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  withMapWrapper(env, map, [env, id, sourceId, beforeLayerId](auto wrapper) {
+    auto layerId = smjni::java_string_to_cpp(env, id);
+    auto source = smjni::java_string_to_cpp(env, sourceId);
+    std::optional<std::string> before;
+    if (beforeLayerId != nullptr) {
+      before = smjni::java_string_to_cpp(env, beforeLayerId);
+    }
+    wrapper->map->getStyle().addLayer(
+      std::make_unique<mbgl::style::FillLayer>(layerId, source), before
+    );
+  });
+}
+
+void JNICALL MapLibreMap_class::removeStyleLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id
+) {
+  withMapWrapper(env, map, [env, id](auto wrapper) {
+    auto layerId = smjni::java_string_to_cpp(env, id);
+    wrapper->map->getStyle().removeLayer(layerId);
+  });
+}
+
+void JNICALL MapLibreMap_class::setStyleLayerProperty(
+  JNIEnv* env, jMapLibreMap map, jstring layerId, jstring propertyName,
+  jstring valueJson
+) {
+  withMapWrapper(env, map, [env, layerId, propertyName, valueJson](auto wrapper) {
+    auto id = smjni::java_string_to_cpp(env, layerId);
+    auto property = smjni::java_string_to_cpp(env, propertyName);
+    auto json = smjni::java_string_to_cpp(env, valueJson);
+    auto& style = wrapper->map->getStyle();
+    auto* layer = getLayerOrThrow(style, id);
+
+    mbgl::JSDocument document;
+    document.Parse<0>(json.c_str());
+    if (document.HasParseError()) {
+      throw std::runtime_error(
+        "Failed to parse style property value for '" + property + "': " +
+        mbgl::formatJSONParseError(document)
+      );
+    }
+    const auto* rootValue = static_cast<const mbgl::JSValue*>(&document);
+    if (auto setError = layer->setProperty(
+          property, mbgl::style::conversion::Convertible(rootValue)
+        )) {
+      throw std::runtime_error(
+        "Failed to set property '" + property + "' on layer '" + id + "': " +
+        setError->message
+      );
+    }
+  });
+}
+
+auto JNICALL MapLibreMap_class::getGeoJsonClusterExpansionZoom(
+  JNIEnv* env, jMapLibreMap map, jstring sourceId, jstring featureJson
+) -> jdouble {
+  return withMapWrapper(env, map, [env, sourceId, featureJson](auto wrapper) {
+    auto source = smjni::java_string_to_cpp(env, sourceId);
+    auto featureRawJson = smjni::java_string_to_cpp(env, featureJson);
+    auto parsedFeature = parseGeoJsonOrThrow(featureRawJson);
+    if (!parsedFeature.is<mapbox::geojson::feature>()) {
+      throw std::runtime_error("featureJson is not a valid GeoJSON Feature");
+    }
+    auto feature = parsedFeature.get<mapbox::geojson::feature>();
+    const auto clusterId = toClusterIdOrThrow(feature);
+
+    auto* geoJsonSource =
+      getGeoJsonSourceOrThrow(wrapper->map->getStyle(), source);
+    auto data = geoJsonSource->impl().getData().lock();
+    if (!data) return 0.0;
+    return static_cast<double>(data->getClusterExpansionZoom(clusterId));
+  });
+}
+
+auto JNICALL MapLibreMap_class::getGeoJsonClusterChildren(
+  JNIEnv* env, jMapLibreMap map, jstring sourceId, jstring featureJson
+) -> jstring {
+  return withMapWrapper(env, map, [env, sourceId, featureJson](auto wrapper) {
+    auto source = smjni::java_string_to_cpp(env, sourceId);
+    auto featureRawJson = smjni::java_string_to_cpp(env, featureJson);
+    auto parsedFeature = parseGeoJsonOrThrow(featureRawJson);
+    if (!parsedFeature.is<mapbox::geojson::feature>()) {
+      throw std::runtime_error("featureJson is not a valid GeoJSON Feature");
+    }
+    auto feature = parsedFeature.get<mapbox::geojson::feature>();
+    const auto clusterId = toClusterIdOrThrow(feature);
+
+    auto* geoJsonSource =
+      getGeoJsonSourceOrThrow(wrapper->map->getStyle(), source);
+    auto data = geoJsonSource->impl().getData().lock();
+    if (!data) {
+      return smjni::java_string_create(
+               env,
+               mapbox::geojson::stringify(mbgl::GeoJSON(mbgl::FeatureCollection{}))
+             )
+        .release();
+    }
+    return smjni::java_string_create(
+             env,
+             mapbox::geojson::stringify(mbgl::GeoJSON(data->getChildren(clusterId)))
+           )
+      .release();
+  });
+}
+
+auto JNICALL MapLibreMap_class::getGeoJsonClusterLeaves(
+  JNIEnv* env, jMapLibreMap map, jstring sourceId, jstring featureJson,
+  jlong limit, jlong offset
+) -> jstring {
+  return withMapWrapper(
+    env, map, [env, sourceId, featureJson, limit, offset](auto wrapper) {
+      auto source = smjni::java_string_to_cpp(env, sourceId);
+      auto featureRawJson = smjni::java_string_to_cpp(env, featureJson);
+      auto parsedFeature = parseGeoJsonOrThrow(featureRawJson);
+      if (!parsedFeature.is<mapbox::geojson::feature>()) {
+        throw std::runtime_error("featureJson is not a valid GeoJSON Feature");
+      }
+      auto feature = parsedFeature.get<mapbox::geojson::feature>();
+      const auto clusterId = toClusterIdOrThrow(feature);
+
+      auto* geoJsonSource =
+        getGeoJsonSourceOrThrow(wrapper->map->getStyle(), source);
+      auto data = geoJsonSource->impl().getData().lock();
+      if (!data) {
+        return smjni::java_string_create(
+                 env,
+                 mapbox::geojson::stringify(mbgl::GeoJSON(mbgl::FeatureCollection{}))
+               )
+          .release();
+      }
+      const auto leaves = data->getLeaves(
+        clusterId, static_cast<std::uint32_t>(std::max<jlong>(0, limit)),
+        static_cast<std::uint32_t>(std::max<jlong>(0, offset))
+      );
+      return smjni::java_string_create(
+               env, mapbox::geojson::stringify(mbgl::GeoJSON(leaves))
+             )
+        .release();
+    }
+  );
 }
 
 #pragma mark - Transitions
