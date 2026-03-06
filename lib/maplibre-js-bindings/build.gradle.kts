@@ -22,11 +22,13 @@ kotlin {
   sourceSets {
     all { languageSettings.optIn("kotlin.js.ExperimentalWasmJsInterop") }
 
-    // Create an intermediate source set for code shared between JS and WasmJS
-    val jsAndWasmJsMain by creating { dependsOn(commonMain.get()) }
+    // This module exposes JS/Wasm browser APIs and has no true common sources.
+    // Keep the existing on-disk layout under src/commonMain for now, but compile
+    // those files in platform source sets instead of metadata commonMain.
+    commonMain { kotlin.setSrcDirs(emptyList<String>()) }
 
     jsMain {
-      dependsOn(jsAndWasmJsMain)
+      kotlin.srcDir("src/commonMain/kotlin")
       dependencies {
         implementation(kotlin("stdlib-js"))
         implementation(npm("maplibre-gl", libs.versions.maplibre.js.get()))
@@ -36,7 +38,7 @@ kotlin {
     }
 
     wasmJsMain {
-      dependsOn(jsAndWasmJsMain)
+      kotlin.srcDir("src/commonMain/kotlin")
       dependencies {
         implementation(npm("maplibre-gl", libs.versions.maplibre.js.get()))
         // kotlinx-browser provides org.w3c.dom types

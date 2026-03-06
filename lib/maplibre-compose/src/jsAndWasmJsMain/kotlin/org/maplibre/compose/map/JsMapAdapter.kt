@@ -51,20 +51,56 @@ import org.maplibre.spatialk.geojson.Position
 import org.w3c.dom.HTMLElement
 
 // Cross-platform utilities
-internal expect fun jsonStringify(obj: JsAny): String
+@JsFun("function(obj) { return JSON.stringify(obj); }")
+private external fun jsonStringifyPlatform(obj: JsAny): String
 
-internal expect fun jsonParse(str: String): JsAny
+@JsFun("function(str) { return JSON.parse(str); }")
+private external fun jsonParsePlatform(str: String): JsAny
 
-internal expect fun Array<String>.toJsStringArray(): JsArray<JsString>
+@JsFun("function() { return []; }") private external fun createJsArray(): JsArray<JsAny>
 
-internal expect fun Array<Point>.toJsPointArray(): JsArray<Point>
+@JsFun("function(arr, item) { arr.push(item); return arr; }")
+private external fun jsArrayPush(arr: JsArray<JsAny>, item: JsAny): JsArray<JsAny>
 
-internal expect fun createBoundsArray(
+internal fun jsonStringify(obj: JsAny): String = jsonStringifyPlatform(obj)
+
+internal fun jsonParse(str: String): JsAny = jsonParsePlatform(str)
+
+internal fun Array<String>.toJsStringArray(): JsArray<JsString> {
+  val jsArray = createJsArray().unsafeCast<JsArray<JsString>>()
+  for (s in this) {
+    jsArrayPush(jsArray.unsafeCast<JsArray<JsAny>>(), s.toJsString())
+  }
+  return jsArray
+}
+
+internal fun Array<Point>.toJsPointArray(): JsArray<Point> {
+  val jsArray = createJsArray().unsafeCast<JsArray<Point>>()
+  for (p in this) {
+    jsArrayPush(jsArray.unsafeCast<JsArray<JsAny>>(), p)
+  }
+  return jsArray
+}
+
+internal fun createBoundsArray(
   west: Double,
   south: Double,
   east: Double,
   north: Double,
-): JsArray<JsArray<JsNumber>>
+): JsArray<JsArray<JsNumber>> {
+  val sw = createJsArray().unsafeCast<JsArray<JsNumber>>()
+  jsArrayPush(sw.unsafeCast<JsArray<JsAny>>(), west.toJsNumber())
+  jsArrayPush(sw.unsafeCast<JsArray<JsAny>>(), south.toJsNumber())
+
+  val ne = createJsArray().unsafeCast<JsArray<JsNumber>>()
+  jsArrayPush(ne.unsafeCast<JsArray<JsAny>>(), east.toJsNumber())
+  jsArrayPush(ne.unsafeCast<JsArray<JsAny>>(), north.toJsNumber())
+
+  val result = createJsArray().unsafeCast<JsArray<JsArray<JsNumber>>>()
+  jsArrayPush(result.unsafeCast<JsArray<JsAny>>(), sw.unsafeCast<JsAny>())
+  jsArrayPush(result.unsafeCast<JsArray<JsAny>>(), ne.unsafeCast<JsAny>())
+  return result
+}
 
 // JsArray extension for iteration
 private fun <T : JsAny?> JsArray<T>.toListOfAny(): List<JsAny> {

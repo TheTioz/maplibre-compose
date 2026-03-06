@@ -28,6 +28,8 @@ public actual class GeoJsonSource : Source {
 
         is GeoJsonData.JsonString -> MLNGeoJsonSource(id, data.json, buildOptionMap(options))
         is GeoJsonData.Uri -> MLNGeoJsonSource(id, URI(data.uri), buildOptionMap(options))
+        is GeoJsonData.Resource ->
+          error("GeoJsonData.Resource must be resolved before creating GeoJsonSource on Android.")
       }
   }
 
@@ -57,6 +59,8 @@ public actual class GeoJsonSource : Source {
       is GeoJsonData.Features -> impl.setGeoJson(data.geoJson.toJson())
       is GeoJsonData.JsonString -> impl.setGeoJson(data.json)
       is GeoJsonData.Uri -> impl.setUri(data.uri.correctedAndroidUri())
+      is GeoJsonData.Resource ->
+        error("GeoJsonData.Resource must be resolved before calling setData on Android.")
     }
   }
 

@@ -99,11 +99,19 @@ kotlin {
       dependsOn(commonMain.get())
       dependsOn(named("skiaMain").get())
       dependencies { implementation(project(":lib:maplibre-js-bindings")) }
+      // Keep dependency sharing here, but compile JS interop sources in platform source sets.
+      kotlin.setSrcDirs(emptyList<String>())
     }
 
-    jsMain { dependsOn(jsAndWasmJsMain) }
+    jsMain {
+      dependsOn(jsAndWasmJsMain)
+      kotlin.srcDir("src/jsAndWasmJsMain/kotlin")
+    }
 
-    wasmJsMain { dependsOn(jsAndWasmJsMain) }
+    wasmJsMain {
+      dependsOn(jsAndWasmJsMain)
+      kotlin.srcDir("src/jsAndWasmJsMain/kotlin")
+    }
 
     commonTest.dependencies {
       implementation(kotlin("test"))
