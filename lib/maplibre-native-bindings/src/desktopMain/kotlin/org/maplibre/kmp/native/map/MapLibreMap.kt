@@ -59,6 +59,46 @@ public class MapLibreMap(
 
   public external fun loadStyleJSON(json: String)
 
+  public external fun getStyleJSON(): String
+
+  public external fun addGeoJsonSource(
+    id: String,
+    data: String,
+    isUri: Boolean,
+    minZoom: Int,
+    maxZoom: Int,
+    buffer: Int,
+    tolerance: Double,
+    lineMetrics: Boolean,
+    cluster: Boolean,
+    clusterRadius: Int,
+    clusterMaxZoom: Int,
+    clusterMinPoints: Int,
+  )
+
+  public external fun setGeoJsonSourceData(id: String, data: String, isUri: Boolean)
+
+  public external fun removeStyleSource(id: String)
+
+  public external fun addCircleLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun addFillLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun removeStyleLayer(id: String)
+
+  public external fun setStyleLayerProperty(layerId: String, propertyName: String, valueJson: String)
+
+  public external fun getGeoJsonClusterExpansionZoom(sourceId: String, featureJson: String): Double
+
+  public external fun getGeoJsonClusterChildren(sourceId: String, featureJson: String): String
+
+  public external fun getGeoJsonClusterLeaves(
+    sourceId: String,
+    featureJson: String,
+    limit: Long,
+    offset: Long,
+  ): String
+
   // endregion
 
   // region Transitions

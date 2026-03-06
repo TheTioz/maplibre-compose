@@ -10,62 +10,108 @@ import org.maplibre.compose.expressions.value.DpValue
 import org.maplibre.compose.expressions.value.FloatValue
 import org.maplibre.compose.expressions.value.TranslateAnchor
 import org.maplibre.compose.sources.Source
+import org.maplibre.compose.util.asStyleJsonStringLiteral
+import org.maplibre.compose.util.toStyleJsonOrNull
+import org.maplibre.kmp.native.map.MapLibreMap
 
 internal actual class CircleLayer actual constructor(id: String, source: Source) :
   FeatureLayer(source) {
-  override val impl = TODO()
+  override val impl: Any? = Unit
+  override val id: String = id
 
-  actual override var sourceLayer: String = TODO()
+  private val pendingProperties = linkedMapOf<String, String>()
+  private var boundMap: MapLibreMap? = null
+
+  actual override var sourceLayer: String = ""
+    set(value) {
+      field = value
+      setProperty("source-layer", value.asStyleJsonStringLiteral())
+    }
+
+  override var minZoom: Float = 0f
+    set(value) {
+      field = value
+      setProperty("minzoom", value.toString())
+    }
+
+  override var maxZoom: Float = 24f
+    set(value) {
+      field = value
+      setProperty("maxzoom", value.toString())
+    }
+
+  override var visible: Boolean = true
+    set(value) {
+      field = value
+      setProperty("visibility", if (value) "\"visible\"" else "\"none\"")
+    }
+
+  internal fun addToMap(map: MapLibreMap, beforeLayerId: String?) {
+    map.addCircleLayer(id = id, sourceId = source.id, beforeLayerId = beforeLayerId)
+    boundMap = map
+    pendingProperties.forEach { (name, valueJson) ->
+      map.setStyleLayerProperty(layerId = id, propertyName = name, valueJson = valueJson)
+    }
+  }
+
+  internal fun removeFromMap() {
+    boundMap = null
+  }
 
   actual override fun setFilter(filter: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("filter", filter.toStyleJsonOrNull() ?: "true")
   }
 
   actual fun setCircleSortKey(sortKey: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("circle-sort-key", sortKey.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleRadius(radius: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("circle-radius", radius.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleColor(color: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("circle-color", color.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleBlur(blur: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("circle-blur", blur.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleOpacity(opacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("circle-opacity", opacity.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleTranslate(translate: CompiledExpression<DpOffsetValue>) {
-    TODO()
+    setProperty("circle-translate", translate.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleTranslateAnchor(translateAnchor: CompiledExpression<TranslateAnchor>) {
-    TODO()
+    setProperty("circle-translate-anchor", translateAnchor.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCirclePitchScale(pitchScale: CompiledExpression<CirclePitchScale>) {
-    TODO()
+    setProperty("circle-pitch-scale", pitchScale.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCirclePitchAlignment(pitchAlignment: CompiledExpression<CirclePitchAlignment>) {
-    TODO()
+    setProperty("circle-pitch-alignment", pitchAlignment.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleStrokeWidth(strokeWidth: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("circle-stroke-width", strokeWidth.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleStrokeColor(strokeColor: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("circle-stroke-color", strokeColor.toStyleJsonOrNull() ?: "null")
   }
 
   actual fun setCircleStrokeOpacity(strokeOpacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("circle-stroke-opacity", strokeOpacity.toStyleJsonOrNull() ?: "null")
+  }
+
+  private fun setProperty(name: String, valueJson: String) {
+    pendingProperties[name] = valueJson
+    boundMap?.setStyleLayerProperty(layerId = id, propertyName = name, valueJson = valueJson)
   }
 }

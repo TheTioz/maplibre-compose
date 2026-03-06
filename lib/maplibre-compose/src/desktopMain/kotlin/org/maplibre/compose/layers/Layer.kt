@@ -1,27 +1,27 @@
 package org.maplibre.compose.layers
 
 internal actual sealed class Layer {
-  abstract val impl: Nothing
+  abstract val impl: Any?
 
-  actual val id: String
-    get() = TODO()
+  actual open val id: String
+    get() = error("Layer.id is not implemented for ${this::class.simpleName}")
 
-  actual var minZoom: Float
-    get() = TODO()
+  actual open var minZoom: Float
+    get() = error("Layer.minZoom is not implemented for ${this::class.simpleName}")
     set(value) {
-      TODO()
+      error("Layer.minZoom is not implemented for ${this::class.simpleName}")
     }
 
-  actual var maxZoom: Float
-    get() = TODO()
+  actual open var maxZoom: Float
+    get() = error("Layer.maxZoom is not implemented for ${this::class.simpleName}")
     set(value) {
-      TODO()
+      error("Layer.maxZoom is not implemented for ${this::class.simpleName}")
     }
 
-  actual var visible: Boolean
-    get() = TODO()
+  actual open var visible: Boolean
+    get() = error("Layer.visible is not implemented for ${this::class.simpleName}")
     set(value) {
-      TODO()
+      error("Layer.visible is not implemented for ${this::class.simpleName}")
     }
 
   override fun toString() = "${this::class.simpleName}(id=\"$id\")"
