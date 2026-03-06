@@ -54,6 +54,10 @@ internal class DesktopMapAdapter(internal var callbacks: MapAdapter.Callbacks) :
     callbacks.onMapFinishedLoading(this)
   }
 
+  override fun onDidFinishLoadingStyle() {
+    callbacks.onStyleChanged(this, DesktopStyle(map))
+  }
+
   override fun onDidFailLoadingMap(error: MapLoadError, message: String) {
     callbacks.onMapFailLoading(message)
   }
@@ -90,6 +94,7 @@ internal class DesktopMapAdapter(internal var callbacks: MapAdapter.Callbacks) :
   override fun setBaseStyle(style: BaseStyle) {
     if (style == lastBaseStyle) return
     lastBaseStyle = style
+    callbacks.onStyleChanged(this, null)
 
     when (style) {
       is BaseStyle.Uri ->
@@ -101,8 +106,6 @@ internal class DesktopMapAdapter(internal var callbacks: MapAdapter.Callbacks) :
       is BaseStyle.Json -> map.loadStyleJSON(style.json)
       is BaseStyle.Resource -> return // Resource should be resolved before reaching here
     }
-
-    callbacks.onStyleChanged(this, DesktopStyle(map))
   }
 
   override fun getCameraPosition(): CameraPosition {

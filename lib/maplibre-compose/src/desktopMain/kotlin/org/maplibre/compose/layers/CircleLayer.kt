@@ -11,6 +11,7 @@ import org.maplibre.compose.expressions.value.FloatValue
 import org.maplibre.compose.expressions.value.TranslateAnchor
 import org.maplibre.compose.sources.Source
 import org.maplibre.compose.util.asStyleJsonStringLiteral
+import org.maplibre.compose.util.toStyleFilterJson
 import org.maplibre.compose.util.toStyleJsonOrNull
 import org.maplibre.kmp.native.map.MapLibreMap
 
@@ -58,8 +59,22 @@ internal actual class CircleLayer actual constructor(id: String, source: Source)
     boundMap = null
   }
 
+  internal fun hydrateFromStyle(
+    sourceLayer: String?,
+    minZoom: Float?,
+    maxZoom: Float?,
+    visible: Boolean?,
+    properties: Map<String, String>,
+  ) {
+    pendingProperties.putAll(properties)
+    sourceLayer?.let { this.sourceLayer = it }
+    minZoom?.let { this.minZoom = it }
+    maxZoom?.let { this.maxZoom = it }
+    visible?.let { this.visible = it }
+  }
+
   actual override fun setFilter(filter: CompiledExpression<BooleanValue>) {
-    setProperty("filter", filter.toStyleJsonOrNull() ?: "true")
+    setProperty("filter", filter.toStyleFilterJson())
   }
 
   actual fun setCircleSortKey(sortKey: CompiledExpression<FloatValue>) {

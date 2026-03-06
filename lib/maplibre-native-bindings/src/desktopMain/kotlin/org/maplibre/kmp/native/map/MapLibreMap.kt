@@ -61,6 +61,12 @@ public class MapLibreMap(
 
   public external fun getStyleJSON(): String
 
+  public external fun getStyleSourceIds(): Array<String>
+
+  public external fun getStyleLayerIds(): Array<String>
+
+  public external fun getStyleLayerJSON(id: String): String?
+
   public external fun addGeoJsonSource(
     id: String,
     data: String,
@@ -78,6 +84,87 @@ public class MapLibreMap(
 
   public external fun setGeoJsonSourceData(id: String, data: String, isUri: Boolean)
 
+  public external fun addRasterSource(
+    id: String,
+    sourceData: String,
+    isTileSet: Boolean,
+    tileSize: Int,
+    minZoom: Int,
+    maxZoom: Int,
+    tileCoordinateSystem: Int,
+    attributionHtml: String,
+    bboxNorth: Double,
+    bboxEast: Double,
+    bboxSouth: Double,
+    bboxWest: Double,
+    hasBoundingBox: Boolean,
+  )
+
+  public external fun addVectorSource(
+    id: String,
+    sourceData: String,
+    isTileSet: Boolean,
+    minZoom: Int,
+    maxZoom: Int,
+    tileCoordinateSystem: Int,
+    attributionHtml: String,
+    bboxNorth: Double,
+    bboxEast: Double,
+    bboxSouth: Double,
+    bboxWest: Double,
+    hasBoundingBox: Boolean,
+  )
+
+  public external fun addRasterDemSource(
+    id: String,
+    sourceData: String,
+    isTileSet: Boolean,
+    tileSize: Int,
+    minZoom: Int,
+    maxZoom: Int,
+    tileCoordinateSystem: Int,
+    attributionHtml: String,
+    bboxNorth: Double,
+    bboxEast: Double,
+    bboxSouth: Double,
+    bboxWest: Double,
+    hasBoundingBox: Boolean,
+    demEncoding: Int,
+  )
+
+  public external fun addImageSource(
+    id: String,
+    topLeftLat: Double,
+    topLeftLon: Double,
+    topRightLat: Double,
+    topRightLon: Double,
+    bottomRightLat: Double,
+    bottomRightLon: Double,
+    bottomLeftLat: Double,
+    bottomLeftLon: Double,
+  )
+
+  public external fun setImageSourceUri(id: String, uri: String)
+
+  public external fun setImageSourceImage(
+    id: String,
+    width: Int,
+    height: Int,
+    pixels: IntArray,
+  )
+
+  public external fun setImageSourceBounds(
+    id: String,
+    topLeftLat: Double,
+    topLeftLon: Double,
+    topRightLat: Double,
+    topRightLon: Double,
+    bottomRightLat: Double,
+    bottomRightLon: Double,
+    bottomLeftLat: Double,
+    bottomLeftLon: Double,
+  )
+
   public external fun removeStyleSource(id: String)
 
   public external fun addCircleLayer(id: String, sourceId: String, beforeLayerId: String? = null)
@@ -86,7 +173,11 @@ public class MapLibreMap(
 
   public external fun removeStyleLayer(id: String)
 
-  public external fun setStyleLayerProperty(layerId: String, propertyName: String, valueJson: String)
+  public external fun setStyleLayerProperty(
+    layerId: String,
+    propertyName: String,
+    valueJson: String,
+  )
 
   public external fun getGeoJsonClusterExpansionZoom(sourceId: String, featureJson: String): Double
 
