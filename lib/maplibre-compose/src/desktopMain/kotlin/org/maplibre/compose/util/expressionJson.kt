@@ -23,22 +23,32 @@ import org.maplibre.compose.expressions.ast.FloatLiteral
 import org.maplibre.compose.expressions.ast.NullLiteral
 import org.maplibre.compose.expressions.ast.OffsetLiteral
 import org.maplibre.compose.expressions.ast.StringLiteral
+import org.maplibre.compose.expressions.value.BooleanValue
 
 private val json = Json
 
 internal fun CompiledExpression<*>.toStyleJsonOrNull(): String? =
-  if (this == NullLiteral) null else json.encodeToString(JsonElement.serializer(), normalizeJsonLike(false))
+  if (this == NullLiteral) null
+  else json.encodeToString(JsonElement.serializer(), normalizeJsonLike(false))
 
-private fun buildLiteralArray(inLiteral: Boolean, block: MutableList<JsonElement>.() -> Unit): JsonElement =
+private const val MATCH_NONE_FILTER_JSON = """["==","${'$'}type","__never__"]"""
+internal const val MATCH_ALL_FILTER_JSON = """["all"]"""
+
+internal fun CompiledExpression<BooleanValue>.toStyleFilterJson(): String =
+  when (this) {
+    NullLiteral -> MATCH_ALL_FILTER_JSON
+    is BooleanLiteral -> if (value) MATCH_ALL_FILTER_JSON else MATCH_NONE_FILTER_JSON
+    else -> toStyleJsonOrNull() ?: MATCH_ALL_FILTER_JSON
+  }
+
+private fun buildLiteralArray(
+  inLiteral: Boolean,
+  block: MutableList<JsonElement>.() -> Unit,
+): JsonElement =
   if (inLiteral) {
     JsonArray(buildList(block))
   } else {
-    JsonArray(
-      listOf(
-        JsonPrimitive("literal"),
-        JsonArray(buildList(block)),
-      )
-    )
+    JsonArray(listOf(JsonPrimitive("literal"), JsonArray(buildList(block))))
   }
 
 private fun buildLiteralObject(
@@ -48,11 +58,7 @@ private fun buildLiteralObject(
   if (inLiteral) {
     JsonObject(buildMap(block))
   } else {
-    JsonObject(
-      mapOf(
-        "literal" to JsonObject(buildMap(block))
-      )
-    )
+    JsonObject(mapOf("literal" to JsonObject(buildMap(block))))
   }
 
 private fun CompiledExpression<*>.normalizeJsonLike(inLiteral: Boolean): JsonElement =
@@ -85,15 +91,11 @@ private fun CompiledExpression<*>.normalizeJsonLike(inLiteral: Boolean): JsonEle
     is CompiledFunctionCall ->
       buildJsonArray {
         add(JsonPrimitive(name))
-        args.forEachIndexed { i, arg ->
-          add(arg.normalizeJsonLike(inLiteral || isLiteralArg(i)))
-        }
+        args.forEachIndexed { i, arg -> add(arg.normalizeJsonLike(inLiteral || isLiteralArg(i))) }
       }
 
     is CompiledListLiteral<*> ->
-      buildLiteralArray(inLiteral) {
-        value.forEach { add(it.normalizeJsonLike(true)) }
-      }
+      buildLiteralArray(inLiteral) { value.forEach { add(it.normalizeJsonLike(true)) } }
 
     is CompiledMapLiteral<*> ->
       buildLiteralObject(inLiteral) {

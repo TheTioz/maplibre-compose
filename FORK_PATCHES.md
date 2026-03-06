@@ -99,6 +99,26 @@ threading race on dispose, re-add `@Volatile` + the `isDisplayable` rechecks.
 
 #### `canvas_frontend.cpp`
 
+### `MapWrapper` destructor — superseded by member ordering
+
+Our commit `ce225607 "desktop: add source support and native style lookup"`
+added an explicit `~MapWrapper()` that did `map.reset(); observer.reset();` to
+ensure the map tears down before the observer it references. Upstream instead
+declares `observer` before `map`, so reverse-declaration-order destruction
+already destroys `map` first. We took upstream's version and dropped the
+redundant destructor. If the member declaration order ever changes, restore:
+
+```cpp
+~MapWrapper() {
+  // mbgl::Map stores the observer by reference, so the observer must stay
+  // alive until the map has finished tearing down.
+  map.reset();
+  observer.reset();
+}
+```
+
+### `canvas_frontend.cpp`
+
 Our version cast a cached `ptr` directly:
 
 ```cpp

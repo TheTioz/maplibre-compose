@@ -1,5 +1,7 @@
 package org.maplibre.compose.sources
 
+import org.maplibre.kmp.native.map.MapLibreMap
+
 public actual sealed class Source {
   internal abstract val impl: Any?
 
@@ -10,4 +12,12 @@ public actual sealed class Source {
     get() = ""
 
   override fun toString(): String = "${this::class.simpleName}(id=\"$id\")"
+}
+
+internal interface DesktopStyleSource {
+  val isStyleSourceAttached: Boolean
+
+  fun addToMap(map: MapLibreMap)
+
+  fun removeFromMap()
 }
