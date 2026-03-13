@@ -86,11 +86,9 @@ internal fun IosMapView(
           )
         val mapView =
           when (effectiveStyle) {
-            is BaseStyle.Uri ->
-              MLNMapView(frame = frame, styleURL = NSURL(string = effectiveStyle.uri))
+            is BaseStyle.Uri -> MLNMapView(frame = frame, styleURL = NSURL(string = effectiveStyle.uri))
             is BaseStyle.Json -> MLNMapView(frame = frame, styleJSON = effectiveStyle.json)
-            is BaseStyle.Resource ->
-              MLNMapView(frame = frame, styleJSON = "") // Shouldn't happen - resolved above
+            is BaseStyle.Resource -> MLNMapView(frame = frame, styleJSON = "") // Shouldn't happen - resolved above
           }
         currentMap =
           IosMapAdapter(

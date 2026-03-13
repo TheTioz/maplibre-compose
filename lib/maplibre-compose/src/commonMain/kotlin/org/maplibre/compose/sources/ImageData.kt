@@ -33,23 +33,31 @@ public sealed interface ImageData {
    *
    * Example:
    * ```kotlin
-   * ImageData.Resource { Res.readBytes("files/images/overlay.png") }
+   * ImageData.Resource("files/images/overlay.png") {
+   *   Res.readBytes("files/images/overlay.png")
+   * }
    * ```
    *
+   * When creating a resource inline inside a composable, pass a stable [key] such as the resource
+   * path. This prevents redundant reloads on recomposition.
+   *
+   * @param key A stable identifier for this resource load.
    * @param loader A suspend function that returns the image content as bytes. Typically this is a
    *   call to `Res.readBytes()` from your app's generated `Res` object.
    */
   @Immutable
-  public class Resource(public val loader: suspend () -> ByteArray) : ImageData {
-    override fun equals(other: Any?): Boolean = this === other
+  public class Resource(public val key: Any, public val loader: suspend () -> ByteArray) :
+    ImageData {
+    public constructor(loader: suspend () -> ByteArray) : this(loader, loader)
 
-    override fun hashCode(): Int = loader.hashCode()
+    override fun equals(other: Any?): Boolean = other is Resource && key == other.key
+
+    override fun hashCode(): Int = key.hashCode()
   }
 }
 
 /**
  * Resolves [ImageData] to a non-resource variant that can be passed to the native map.
- *
  * - [ImageData.Resource] is loaded and converted to [ImageData.Bitmap]
  * - Other variants are returned unchanged
  */
@@ -58,3 +66,10 @@ public suspend fun ImageData.resolve(): ImageData =
     is ImageData.Resource -> ImageData.Bitmap(loader().decodeToImageBitmap())
     else -> this
   }
+
+internal val ImageData.resolutionKey: Any
+  get() =
+    when (this) {
+      is ImageData.Resource -> key
+      else -> this
+    }

@@ -55,17 +55,25 @@ public fun rememberVectorSource(uri: String): VectorSource =
 /** Remember a new [VectorSource] from the given [TileJsonData]. */
 @Composable
 public fun rememberVectorSource(data: TileJsonData): VectorSource {
-  // Resolve resource-based data to their content
-  var resolvedData by remember { mutableStateOf(data) }
-  LaunchedEffect(data) { resolvedData = data.resolve() }
+  var resolvedData by remember {
+    mutableStateOf<TileJsonData?>(data.takeUnless { it is TileJsonData.Resource })
+  }
+  LaunchedEffect(data.resolutionKey) { resolvedData = data.resolve() }
 
-  return key(resolvedData) {
+  val currentData =
+    when (data) {
+      is TileJsonData.Resource -> resolvedData ?: EMPTY_TILE_JSON_DATA
+      else -> data
+    }
+
+  return key(currentData) {
     rememberUserSource(
       factory = {
-        when (val d = resolvedData) {
+        when (val d = currentData) {
           is TileJsonData.Uri -> VectorSource(id = it, uri = d.uri)
-          is TileJsonData.JsonString -> VectorSource(id = it, uri = "data:application/json,${d.json}")
-          is TileJsonData.Resource -> VectorSource(id = it, uri = "") // Should be resolved
+          is TileJsonData.JsonString ->
+            VectorSource(id = it, uri = "data:application/json,${d.json}")
+          is TileJsonData.Resource -> error("TileJsonData.Resource must be resolved before use.")
         }
       },
       update = {},

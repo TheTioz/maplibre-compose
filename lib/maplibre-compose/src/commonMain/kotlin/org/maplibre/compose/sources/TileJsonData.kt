@@ -34,23 +34,31 @@ public sealed interface TileJsonData {
    *
    * Example:
    * ```kotlin
-   * TileJsonData.Resource { Res.readBytes("files/tiles/openmaptiles.json") }
+   * TileJsonData.Resource("files/tiles/openmaptiles.json") {
+   *   Res.readBytes("files/tiles/openmaptiles.json")
+   * }
    * ```
    *
-   * @param loader A suspend function that returns the TileJSON content as bytes. Typically this is a
-   *   call to `Res.readBytes()` from your app's generated `Res` object.
+   * When creating a resource inline inside a composable, pass a stable [key] such as the resource
+   * path. This prevents redundant reloads on recomposition.
+   *
+   * @param key A stable identifier for this resource load.
+   * @param loader A suspend function that returns the TileJSON content as bytes. Typically this is
+   *   a call to `Res.readBytes()` from your app's generated `Res` object.
    */
   @Immutable
-  public class Resource(public val loader: suspend () -> ByteArray) : TileJsonData {
-    override fun equals(other: Any?): Boolean = this === other
+  public class Resource(public val key: Any, public val loader: suspend () -> ByteArray) :
+    TileJsonData {
+    public constructor(loader: suspend () -> ByteArray) : this(loader, loader)
 
-    override fun hashCode(): Int = loader.hashCode()
+    override fun equals(other: Any?): Boolean = other is Resource && key == other.key
+
+    override fun hashCode(): Int = key.hashCode()
   }
 }
 
 /**
  * Resolves [TileJsonData] to a non-resource variant that can be passed to the native map.
- *
  * - [TileJsonData.Resource] is loaded and converted to [TileJsonData.JsonString]
  * - Other variants are returned unchanged
  */
@@ -59,3 +67,13 @@ public suspend fun TileJsonData.resolve(): TileJsonData =
     is TileJsonData.Resource -> TileJsonData.JsonString(loader().decodeToString())
     else -> this
   }
+
+internal val TileJsonData.resolutionKey: Any
+  get() =
+    when (this) {
+      is TileJsonData.Resource -> key
+      else -> this
+    }
+
+internal val EMPTY_TILE_JSON_DATA: TileJsonData =
+  TileJsonData.JsonString("""{"tilejson":"3.0.0","tiles":[]}""")

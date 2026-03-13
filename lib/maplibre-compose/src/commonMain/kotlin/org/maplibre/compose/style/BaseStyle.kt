@@ -36,17 +36,24 @@ public sealed interface BaseStyle {
    *
    * Example:
    * ```kotlin
-   * BaseStyle.Resource { Res.readBytes("files/styles/style.json") }
+   * BaseStyle.Resource("files/styles/style.json") { Res.readBytes("files/styles/style.json") }
    * ```
    *
+   * When creating a resource inline inside a composable, pass a stable [key] such as the resource
+   * path. This prevents redundant reloads on recomposition.
+   *
+   * @param key A stable identifier for this resource load.
    * @param loader A suspend function that returns the style JSON content as bytes. Typically this
    *   is a call to `Res.readBytes()` from your app's generated `Res` object.
    */
   @Immutable
-  public class Resource(public val loader: suspend () -> ByteArray) : BaseStyle {
-    override fun equals(other: Any?): Boolean = this === other
+  public class Resource(public val key: Any, public val loader: suspend () -> ByteArray) :
+    BaseStyle {
+    public constructor(loader: suspend () -> ByteArray) : this(loader, loader)
 
-    override fun hashCode(): Int = loader.hashCode()
+    override fun equals(other: Any?): Boolean = other is Resource && key == other.key
+
+    override fun hashCode(): Int = key.hashCode()
   }
 
   public companion object {
@@ -72,6 +79,13 @@ public suspend fun BaseStyle.resolve(): BaseStyle =
     else -> this
   }
 
+internal val BaseStyle.resolutionKey: Any
+  get() =
+    when (this) {
+      is BaseStyle.Resource -> key
+      else -> this
+    }
+
 /**
  * Remembers and resolves a [BaseStyle], handling async loading of [BaseStyle.Resource].
  *
@@ -79,7 +93,9 @@ public suspend fun BaseStyle.resolve(): BaseStyle =
  */
 @Composable
 internal fun rememberResolvedStyle(style: BaseStyle): BaseStyle {
-  var resolvedStyle by remember { mutableStateOf<BaseStyle?>(null) }
-  LaunchedEffect(style) { resolvedStyle = style.resolve() }
-  return resolvedStyle ?: BaseStyle.Empty
+  var resolvedStyle by remember {
+    mutableStateOf<BaseStyle?>(style.takeUnless { it is BaseStyle.Resource })
+  }
+  LaunchedEffect(style.resolutionKey) { resolvedStyle = style.resolve() }
+  return if (style is BaseStyle.Resource) resolvedStyle ?: BaseStyle.Empty else style
 }
