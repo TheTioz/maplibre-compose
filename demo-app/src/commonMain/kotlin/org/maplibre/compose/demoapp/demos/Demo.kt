@@ -5,11 +5,15 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.UiComposable
 import org.maplibre.compose.demoapp.DemoState
+import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.util.MaplibreComposable
 import org.maplibre.spatialk.geojson.BoundingBox
 
 interface Demo {
   val name: String
+
+  val requiredFeatures: Set<PlatformFeature>
+    get() = emptySet()
 
   val region: BoundingBox?
     get() = null

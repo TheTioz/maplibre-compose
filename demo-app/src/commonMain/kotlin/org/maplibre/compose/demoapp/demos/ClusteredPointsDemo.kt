@@ -29,6 +29,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.maplibre.compose.demoapp.DemoState
+import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.expressions.dsl.asNumber
 import org.maplibre.compose.expressions.dsl.asString
 import org.maplibre.compose.expressions.dsl.const
@@ -55,6 +56,9 @@ import org.maplibre.spatialk.geojson.toJson
 
 object ClusteredPointsDemo : Demo {
   override val name = "Clustered points"
+
+  override val requiredFeatures =
+    setOf(PlatformFeature.LayerStyling, PlatformFeature.FeaturePicking, PlatformFeature.StyleImages)
 
   override val region =
     BoundingBox(southwest = Position(-122.4594, 47.4951), northeast = Position(-122.2244, 47.7341))

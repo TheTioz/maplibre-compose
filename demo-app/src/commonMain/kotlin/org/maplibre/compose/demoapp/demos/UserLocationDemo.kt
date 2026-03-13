@@ -25,6 +25,7 @@ import org.maplibre.compose.demoapp.design.CardColumn
 import org.maplibre.compose.demoapp.generated.Res
 import org.maplibre.compose.demoapp.generated.lock_24px
 import org.maplibre.compose.demoapp.generated.lock_open_24px
+import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.location.BearingUpdate
 import org.maplibre.compose.location.LocationPuck
 import org.maplibre.compose.location.LocationTrackingEffect
@@ -37,6 +38,8 @@ import org.maplibre.spatialk.units.extensions.inMeters
 
 object UserLocationDemo : Demo {
   override val name = "User Location"
+
+  override val requiredFeatures = setOf(PlatformFeature.LayerStyling, PlatformFeature.UserLocation)
 
   private var locationClickedCount by mutableIntStateOf(0)
   private var trackLocation by mutableStateOf(false)

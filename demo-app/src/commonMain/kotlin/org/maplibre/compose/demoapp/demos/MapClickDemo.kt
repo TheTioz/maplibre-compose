@@ -16,6 +16,7 @@ import org.maplibre.compose.demoapp.DemoState
 import org.maplibre.compose.demoapp.design.CardColumn
 import org.maplibre.compose.demoapp.generated.Res
 import org.maplibre.compose.demoapp.generated.marker
+import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.expressions.dsl.image
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.sources.GeoJsonData
@@ -26,6 +27,8 @@ import org.maplibre.spatialk.geojson.Point
 
 object MapClickDemo : Demo {
   override val name = "Map Click Events"
+
+  override val requiredFeatures = setOf(PlatformFeature.LayerStyling, PlatformFeature.StyleImages)
 
   @Composable
   override fun MapContent(state: DemoState, isOpen: Boolean) {

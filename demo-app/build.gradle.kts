@@ -215,3 +215,15 @@ tasks.withType<JavaExec>().configureEach {
     environment("DYLD_FALLBACK_LIBRARY_PATH", paths)
   }
 }
+
+tasks.register("jsRun") {
+  group = "application"
+  description = "Runs the JS browser development server."
+  dependsOn("jsBrowserDevelopmentRun")
+}
+
+tasks.register("wasmRun") {
+  group = "application"
+  description = "Runs the Wasm browser development server."
+  dependsOn("wasmJsBrowserDevelopmentRun")
+}

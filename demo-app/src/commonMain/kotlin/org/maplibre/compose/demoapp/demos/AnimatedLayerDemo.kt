@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.maplibre.compose.demoapp.DemoState
+import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.exponential
 import org.maplibre.compose.expressions.dsl.interpolate
@@ -26,6 +27,8 @@ import org.maplibre.spatialk.geojson.Position
 
 object AnimatedLayerDemo : Demo {
   override val name = "Animated layers"
+
+  override val requiredFeatures = setOf(PlatformFeature.LayerStyling)
 
   override val region =
     BoundingBox(southwest = Position(-125.0, 24.0), northeast = Position(-66.0, 49.0))
