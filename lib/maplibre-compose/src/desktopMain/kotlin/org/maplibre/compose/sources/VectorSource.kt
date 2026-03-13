@@ -3,17 +3,18 @@ package org.maplibre.compose.sources
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import org.maplibre.kmp.native.map.MapLibreMap
 import org.maplibre.compose.expressions.ast.Expression
 import org.maplibre.compose.expressions.value.BooleanValue
+import org.maplibre.kmp.native.map.MapLibreMap
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.Geometry
 
-public actual class VectorSource : Source(), DesktopStyleSource {
+public actual class VectorSource : Source, DesktopStyleSource {
   internal override val id: String
   override val impl: Any? = Unit
   override val isStyleSourceAttached: Boolean
     get() = isAttachedToStyleSource
+
   override val attributionHtml: String
     get() = options.attributionHtml.orEmpty()
 
@@ -22,14 +23,14 @@ public actual class VectorSource : Source(), DesktopStyleSource {
   private val options: TileSetOptions
   private var isAttachedToStyleSource: Boolean = false
 
-  public actual constructor(id: String, uri: String) : super() {
+  public actual constructor(id: String, uri: String) {
     this.id = id
     this.uri = uri
     this.tiles = emptyList()
     this.options = TileSetOptions()
   }
 
-  public actual constructor(id: String, tiles: List<String>, options: TileSetOptions) : super() {
+  public actual constructor(id: String, tiles: List<String>, options: TileSetOptions) {
     this.id = id
     this.uri = ""
     this.tiles = tiles

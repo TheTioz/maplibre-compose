@@ -4,11 +4,12 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.maplibre.kmp.native.map.MapLibreMap
 
-public actual class RasterDemSource : Source(), DesktopStyleSource {
+public actual class RasterDemSource : Source, DesktopStyleSource {
   internal override val id: String
   override val impl: Any? = Unit
   override val isStyleSourceAttached: Boolean
     get() = isAttachedToStyleSource
+
   override val attributionHtml: String
     get() = options.attributionHtml.orEmpty()
 
@@ -19,7 +20,7 @@ public actual class RasterDemSource : Source(), DesktopStyleSource {
   private val demEncoding: RasterDemEncoding
   private var isAttachedToStyleSource: Boolean = false
 
-  public actual constructor(id: String, uri: String, tileSize: Int) : super() {
+  public actual constructor(id: String, uri: String, tileSize: Int) {
     this.id = id
     this.uri = uri
     this.tiles = emptyList()
@@ -34,7 +35,7 @@ public actual class RasterDemSource : Source(), DesktopStyleSource {
     options: TileSetOptions,
     tileSize: Int,
     demEncoding: RasterDemEncoding,
-  ) : super() {
+  ) {
     this.id = id
     this.uri = ""
     this.tiles = tiles
@@ -75,8 +76,6 @@ public actual class RasterDemSource : Source(), DesktopStyleSource {
       RasterDemEncoding.Mapbox -> 0
       RasterDemEncoding.Terrarium -> 1
       else ->
-        throw UnsupportedOperationException(
-          "RasterDemEncoding.Custom is not supported on desktop."
-        )
+        throw UnsupportedOperationException("RasterDemEncoding.Custom is not supported on desktop.")
     }
 }

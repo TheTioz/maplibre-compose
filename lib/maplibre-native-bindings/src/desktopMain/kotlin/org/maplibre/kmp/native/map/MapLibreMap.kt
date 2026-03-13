@@ -61,9 +61,19 @@ public class MapLibreMap(
 
   public external fun getStyleJSON(): String
 
-  public external fun getStyleSourceIds(): Array<String>
+  @Suppress("UNCHECKED_CAST")
+  public fun getStyleSourceIds(): Array<String>? = getStyleSourceIdsNative() as? Array<String>
 
-  public external fun getStyleLayerIds(): Array<String>
+  private external fun getStyleSourceIdsNative(): Any?
+
+  public external fun hasStyleSource(id: String): Boolean
+
+  public external fun getStyleSourceJSON(id: String): String?
+
+  @Suppress("UNCHECKED_CAST")
+  public fun getStyleLayerIds(): Array<String>? = getStyleLayerIdsNative() as? Array<String>
+
+  private external fun getStyleLayerIdsNative(): Any?
 
   public external fun getStyleLayerJSON(id: String): String?
 
@@ -146,12 +156,7 @@ public class MapLibreMap(
 
   public external fun setImageSourceUri(id: String, uri: String)
 
-  public external fun setImageSourceImage(
-    id: String,
-    width: Int,
-    height: Int,
-    pixels: IntArray,
-  )
+  public external fun setImageSourceImage(id: String, width: Int, height: Int, pixels: IntArray)
 
   public external fun setImageSourceBounds(
     id: String,
@@ -167,9 +172,27 @@ public class MapLibreMap(
 
   public external fun removeStyleSource(id: String)
 
+  public external fun addBackgroundLayer(id: String, beforeLayerId: String? = null)
+
   public external fun addCircleLayer(id: String, sourceId: String, beforeLayerId: String? = null)
 
   public external fun addFillLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun addFillExtrusionLayer(
+    id: String,
+    sourceId: String,
+    beforeLayerId: String? = null,
+  )
+
+  public external fun addHeatmapLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun addHillshadeLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun addLineLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun addRasterLayer(id: String, sourceId: String, beforeLayerId: String? = null)
+
+  public external fun addSymbolLayer(id: String, sourceId: String, beforeLayerId: String? = null)
 
   public external fun removeStyleLayer(id: String)
 
@@ -179,13 +202,13 @@ public class MapLibreMap(
     valueJson: String,
   )
 
-  public external fun getGeoJsonClusterExpansionZoom(sourceId: String, featureJson: String): Double
+  public external fun getGeoJsonClusterExpansionZoom(sourceId: String, clusterId: Long): Double
 
-  public external fun getGeoJsonClusterChildren(sourceId: String, featureJson: String): String
+  public external fun getGeoJsonClusterChildren(sourceId: String, clusterId: Long): String
 
   public external fun getGeoJsonClusterLeaves(
     sourceId: String,
-    featureJson: String,
+    clusterId: Long,
     limit: Long,
     offset: Long,
   ): String

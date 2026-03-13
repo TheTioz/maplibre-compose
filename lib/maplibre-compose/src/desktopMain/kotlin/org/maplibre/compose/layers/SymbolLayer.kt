@@ -27,252 +27,264 @@ import org.maplibre.compose.expressions.value.TextVariableAnchorOffsetValue
 import org.maplibre.compose.expressions.value.TextWritingMode
 import org.maplibre.compose.expressions.value.TranslateAnchor
 import org.maplibre.compose.sources.Source
+import org.maplibre.kmp.native.map.MapLibreMap
 
 internal actual class SymbolLayer actual constructor(id: String, source: Source) :
-  FeatureLayer(source) {
-  override val impl = TODO()
+  DesktopFeatureStyleLayer(source) {
+  override val id: String = id
 
-  actual override var sourceLayer: String = TODO()
+  override fun addToMap(map: MapLibreMap, beforeLayerId: String?) {
+    map.addSymbolLayer(id = id, sourceId = source.id, beforeLayerId = beforeLayerId)
+    bindAfterAdd(map)
+  }
 
-  actual override fun setFilter(filter: CompiledExpression<BooleanValue>) {
-    TODO()
+  internal fun hydrateFromStyle(
+    sourceLayer: String?,
+    minZoom: Float?,
+    maxZoom: Float?,
+    visible: Boolean?,
+    properties: Map<String, String>,
+  ) {
+    hydrateStyle(sourceLayer, minZoom, maxZoom, visible, properties)
   }
 
   actual fun setSymbolPlacement(placement: CompiledExpression<SymbolPlacement>) {
-    TODO()
+    setProperty("symbol-placement", placement)
   }
 
   actual fun setSymbolSpacing(spacing: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("symbol-spacing", spacing)
   }
 
   actual fun setSymbolAvoidEdges(avoidEdges: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("symbol-avoid-edges", avoidEdges)
   }
 
   actual fun setSymbolSortKey(sortKey: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("symbol-sort-key", sortKey)
   }
 
   actual fun setSymbolZOrder(zOrder: CompiledExpression<SymbolZOrder>) {
-    TODO()
+    setProperty("symbol-z-order", zOrder)
   }
 
   actual fun setIconAllowOverlap(allowOverlap: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("icon-allow-overlap", allowOverlap)
   }
 
+  @Suppress("UNUSED_PARAMETER")
   actual fun setIconOverlap(overlap: CompiledExpression<StringValue>) {
-    TODO()
+    // Not implemented by MapLibre Native yet on other native targets either.
   }
 
   actual fun setIconIgnorePlacement(ignorePlacement: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("icon-ignore-placement", ignorePlacement)
   }
 
   actual fun setIconOptional(optional: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("icon-optional", optional)
   }
 
   actual fun setIconRotationAlignment(
     rotationAlignment: CompiledExpression<IconRotationAlignment>
   ) {
-    TODO()
+    setProperty("icon-rotation-alignment", rotationAlignment)
   }
 
   actual fun setIconSize(size: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("icon-size", size)
   }
 
   actual fun setIconTextFit(textFit: CompiledExpression<IconTextFit>) {
-    TODO()
+    setProperty("icon-text-fit", textFit)
   }
 
   actual fun setIconTextFitPadding(textFitPadding: CompiledExpression<DpPaddingValue>) {
-    TODO()
+    setProperty("icon-text-fit-padding", textFitPadding)
   }
 
   actual fun setIconImage(image: CompiledExpression<ImageValue>) {
-    TODO()
+    setProperty("icon-image", image)
   }
 
   actual fun setIconRotate(rotate: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("icon-rotate", rotate)
   }
 
   actual fun setIconPadding(padding: CompiledExpression<DpPaddingValue>) {
-    TODO()
+    setProperty("icon-padding", padding)
   }
 
   actual fun setIconKeepUpright(keepUpright: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("icon-keep-upright", keepUpright)
   }
 
   actual fun setIconOffset(offset: CompiledExpression<DpOffsetValue>) {
-    TODO()
+    setProperty("icon-offset", offset)
   }
 
   actual fun setIconAnchor(anchor: CompiledExpression<SymbolAnchor>) {
-    TODO()
+    setProperty("icon-anchor", anchor)
   }
 
   actual fun setIconPitchAlignment(pitchAlignment: CompiledExpression<IconPitchAlignment>) {
-    TODO()
+    setProperty("icon-pitch-alignment", pitchAlignment)
   }
 
   actual fun setIconOpacity(opacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("icon-opacity", opacity)
   }
 
   actual fun setIconColor(color: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("icon-color", color)
   }
 
   actual fun setIconHaloColor(haloColor: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("icon-halo-color", haloColor)
   }
 
   actual fun setIconHaloWidth(haloWidth: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("icon-halo-width", haloWidth)
   }
 
   actual fun setIconHaloBlur(haloBlur: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("icon-halo-blur", haloBlur)
   }
 
   actual fun setIconTranslate(translate: CompiledExpression<DpOffsetValue>) {
-    TODO()
+    setProperty("icon-translate", translate)
   }
 
   actual fun setIconTranslateAnchor(translateAnchor: CompiledExpression<TranslateAnchor>) {
-    TODO()
+    setProperty("icon-translate-anchor", translateAnchor)
   }
 
   actual fun setTextPitchAlignment(pitchAlignment: CompiledExpression<TextPitchAlignment>) {
-    TODO()
+    setProperty("text-pitch-alignment", pitchAlignment)
   }
 
   actual fun setTextRotationAlignment(
     rotationAlignment: CompiledExpression<TextRotationAlignment>
   ) {
-    TODO()
+    setProperty("text-rotation-alignment", rotationAlignment)
   }
 
   actual fun setTextField(field: CompiledExpression<FormattedValue>) {
-    TODO()
+    setProperty("text-field", field)
   }
 
   actual fun setTextFont(font: CompiledExpression<ListValue<StringValue>>) {
-    TODO()
+    setProperty("text-font", font)
   }
 
   actual fun setTextSize(size: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("text-size", size)
   }
 
   actual fun setTextMaxWidth(maxWidth: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-max-width", maxWidth)
   }
 
   actual fun setTextLineHeight(lineHeight: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-line-height", lineHeight)
   }
 
   actual fun setTextLetterSpacing(letterSpacing: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-letter-spacing", letterSpacing)
   }
 
   actual fun setTextJustify(justify: CompiledExpression<TextJustify>) {
-    TODO()
+    setProperty("text-justify", justify)
   }
 
   actual fun setTextRadialOffset(radialOffset: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-radial-offset", radialOffset)
   }
 
   actual fun setTextVariableAnchor(variableAnchor: CompiledExpression<ListValue<SymbolAnchor>>) {
-    TODO()
+    setProperty("text-variable-anchor", variableAnchor)
   }
 
   actual fun setTextVariableAnchorOffset(
     variableAnchorOffset: CompiledExpression<TextVariableAnchorOffsetValue>
   ) {
-    TODO()
+    setProperty("text-variable-anchor-offset", variableAnchorOffset)
   }
 
   actual fun setTextAnchor(anchor: CompiledExpression<SymbolAnchor>) {
-    TODO()
+    setProperty("text-anchor", anchor)
   }
 
   actual fun setTextMaxAngle(maxAngle: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-max-angle", maxAngle)
   }
 
   actual fun setTextWritingMode(writingMode: CompiledExpression<ListValue<TextWritingMode>>) {
-    TODO()
+    setProperty("text-writing-mode", writingMode)
   }
 
   actual fun setTextRotate(rotate: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-rotate", rotate)
   }
 
   actual fun setTextPadding(padding: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("text-padding", padding)
   }
 
   actual fun setTextKeepUpright(keepUpright: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("text-keep-upright", keepUpright)
   }
 
   actual fun setTextTransform(transform: CompiledExpression<TextTransform>) {
-    TODO()
+    setProperty("text-transform", transform)
   }
 
   actual fun setTextOffset(offset: CompiledExpression<FloatOffsetValue>) {
-    TODO()
+    setProperty("text-offset", offset)
   }
 
   actual fun setTextAllowOverlap(allowOverlap: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("text-allow-overlap", allowOverlap)
   }
 
+  @Suppress("UNUSED_PARAMETER")
   actual fun setTextOverlap(overlap: CompiledExpression<SymbolOverlap>) {
-    TODO()
+    // Not implemented by MapLibre Native yet on other native targets either.
   }
 
   actual fun setTextIgnorePlacement(ignorePlacement: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("text-ignore-placement", ignorePlacement)
   }
 
   actual fun setTextOptional(optional: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("text-optional", optional)
   }
 
   actual fun setTextOpacity(opacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("text-opacity", opacity)
   }
 
   actual fun setTextColor(color: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("text-color", color)
   }
 
   actual fun setTextHaloColor(haloColor: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("text-halo-color", haloColor)
   }
 
   actual fun setTextHaloWidth(haloWidth: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("text-halo-width", haloWidth)
   }
 
   actual fun setTextHaloBlur(haloBlur: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("text-halo-blur", haloBlur)
   }
 
   actual fun setTextTranslate(translate: CompiledExpression<DpOffsetValue>) {
-    TODO()
+    setProperty("text-translate", translate)
   }
 
   actual fun setTextTranslateAnchor(translateAnchor: CompiledExpression<TranslateAnchor>) {
-    TODO()
+    setProperty("text-translate-anchor", translateAnchor)
   }
 }

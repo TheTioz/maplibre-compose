@@ -42,6 +42,7 @@ kotlin {
 
   sourceSets {
     val desktopMain by getting
+    val desktopTest by getting
 
     all { languageSettings { optIn("kotlin.js.ExperimentalWasmJsInterop") } }
 
@@ -91,6 +92,18 @@ kotlin {
         implementation(compose.desktop.currentOs)
         implementation(libs.kotlinx.coroutines.swing)
         implementation(project(":lib:maplibre-native-bindings"))
+      }
+    }
+
+    desktopTest.apply {
+      dependencies {
+        runtimeOnly(project(":lib:maplibre-native-bindings-jni")) {
+          capabilities {
+            requireCapability(
+              "org.maplibre.compose:maplibre-native-bindings-jni-${Configuration(project).hostOsArchRendererTriplet}"
+            )
+          }
+        }
       }
     }
 

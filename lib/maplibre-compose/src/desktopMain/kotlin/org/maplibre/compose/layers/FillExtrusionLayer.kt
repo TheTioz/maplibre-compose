@@ -8,46 +8,56 @@ import org.maplibre.compose.expressions.value.FloatValue
 import org.maplibre.compose.expressions.value.ImageValue
 import org.maplibre.compose.expressions.value.TranslateAnchor
 import org.maplibre.compose.sources.Source
+import org.maplibre.kmp.native.map.MapLibreMap
 
 internal actual class FillExtrusionLayer actual constructor(id: String, source: Source) :
-  FeatureLayer(source) {
-  override val impl = TODO()
+  DesktopFeatureStyleLayer(source) {
+  override val id: String = id
 
-  actual override var sourceLayer: String = TODO()
+  override fun addToMap(map: MapLibreMap, beforeLayerId: String?) {
+    map.addFillExtrusionLayer(id = id, sourceId = source.id, beforeLayerId = beforeLayerId)
+    bindAfterAdd(map)
+  }
 
-  actual override fun setFilter(filter: CompiledExpression<BooleanValue>) {
-    TODO()
+  internal fun hydrateFromStyle(
+    sourceLayer: String?,
+    minZoom: Float?,
+    maxZoom: Float?,
+    visible: Boolean?,
+    properties: Map<String, String>,
+  ) {
+    hydrateStyle(sourceLayer, minZoom, maxZoom, visible, properties)
   }
 
   actual fun setFillExtrusionOpacity(opacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("fill-extrusion-opacity", opacity)
   }
 
   actual fun setFillExtrusionColor(color: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("fill-extrusion-color", color)
   }
 
   actual fun setFillExtrusionTranslate(translate: CompiledExpression<DpOffsetValue>) {
-    TODO()
+    setProperty("fill-extrusion-translate", translate)
   }
 
   actual fun setFillExtrusionTranslateAnchor(anchor: CompiledExpression<TranslateAnchor>) {
-    TODO()
+    setProperty("fill-extrusion-translate-anchor", anchor)
   }
 
   actual fun setFillExtrusionPattern(pattern: CompiledExpression<ImageValue>) {
-    TODO()
+    setProperty("fill-extrusion-pattern", pattern)
   }
 
   actual fun setFillExtrusionHeight(height: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("fill-extrusion-height", height)
   }
 
   actual fun setFillExtrusionBase(base: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("fill-extrusion-base", base)
   }
 
   actual fun setFillExtrusionVerticalGradient(verticalGradient: CompiledExpression<BooleanValue>) {
-    TODO()
+    setProperty("fill-extrusion-vertical-gradient", verticalGradient)
   }
 }
