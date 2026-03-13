@@ -64,7 +64,11 @@ auto CanvasRenderer::getThreadPool() const -> const mbgl::TaggedScheduler& {
 void CanvasRenderer::render() {
   if (!renderer_ || !updateParameters_) return;
   mbgl::gfx::BackendScope scope(*backend_);
-  renderer_->render(updateParameters_);
+  // Copy the shared pointer so that a re-entrant call to update()
+  // (e.g. from onStyleImageMissing or onInvalidate during render)
+  // does not destroy the parameters while render() is still using them.
+  auto params = updateParameters_;
+  renderer_->render(params);
 }
 
 void CanvasRenderer::runOnce() { runLoop_->runOnce(); }
