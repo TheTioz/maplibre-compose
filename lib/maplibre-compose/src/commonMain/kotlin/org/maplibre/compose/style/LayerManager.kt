@@ -1,7 +1,10 @@
 package org.maplibre.compose.style
 
 import org.maplibre.compose.layers.Anchor
+import org.maplibre.compose.layers.FeatureLayer
+import org.maplibre.compose.layers.HillshadeLayer
 import org.maplibre.compose.layers.Layer
+import org.maplibre.compose.layers.RasterLayer
 
 internal class LayerManager(private val styleNode: StyleNode) {
   private val baseLayers = styleNode.style.getLayers().associateBy { it.id }
@@ -64,6 +67,7 @@ internal class LayerManager(private val styleNode: StyleNode) {
         val layersToAdd = missedLayers.remove(anchor)!!
         layersToAdd.forEach { missedLayer ->
           styleNode.logger?.i { "Adding layer ${missedLayer.layer.id} below ${layer.id}" }
+          ensureLayerSourceAttached(missedLayer.layer)
           styleNode.style.addLayerBelow(layer.id, missedLayer.layer)
           missedLayer.markAdded()
         }
@@ -73,6 +77,7 @@ internal class LayerManager(private val styleNode: StyleNode) {
         // we found a layer to add; let's try to add it, or queue it up until we find a head
         tailLayerIds[anchor]?.let { tailLayerId ->
           styleNode.logger?.i { "Adding layer ${layer.id} below $tailLayerId" }
+          ensureLayerSourceAttached(layer)
           styleNode.style.addLayerAbove(tailLayerId, layer)
           node.markAdded()
         } ?: missedLayers.getOrPut(anchor) { mutableListOf() }.add(node)
@@ -85,8 +90,10 @@ internal class LayerManager(private val styleNode: StyleNode) {
     // anything left in missedLayers is a new anchor
     missedLayers.forEach { (anchor, nodes) ->
       // let's initialize the anchor with one layer
-      val tail = nodes.removeAt(nodes.size - 1)
+      val head = nodes.removeAt(0)
+      var tail = head
       styleNode.logger?.i { "Initializing anchor $anchor with layer ${tail.layer.id}" }
+      ensureLayerSourceAttached(tail.layer)
       when (anchor) {
         is Anchor.Top -> styleNode.style.addLayer(tail.layer)
         is Anchor.Bottom -> styleNode.style.addLayerAt(0, tail.layer)
@@ -105,10 +112,21 @@ internal class LayerManager(private val styleNode: StyleNode) {
 
       // and add the rest below it
       nodes.forEach { node ->
-        styleNode.logger?.i { "Adding layer ${node.layer.id} below ${tail.layer.id}" }
-        styleNode.style.addLayerBelow(tail.layer.id, node.layer)
+        styleNode.logger?.i { "Adding layer ${node.layer.id} above ${tail.layer.id}" }
+        ensureLayerSourceAttached(node.layer)
+        styleNode.style.addLayerAbove(tail.layer.id, node.layer)
         node.markAdded()
+        tail = node
       }
+    }
+  }
+
+  private fun ensureLayerSourceAttached(layer: Layer) {
+    when (layer) {
+      is FeatureLayer -> styleNode.sourceManager.ensureAttached(layer.source)
+      is HillshadeLayer -> styleNode.sourceManager.ensureAttached(layer.source)
+      is RasterLayer -> styleNode.sourceManager.ensureAttached(layer.source)
+      else -> Unit
     }
   }
 

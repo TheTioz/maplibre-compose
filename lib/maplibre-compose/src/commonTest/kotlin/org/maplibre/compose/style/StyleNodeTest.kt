@@ -13,26 +13,29 @@ import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.GeoJsonOptions
 import org.maplibre.compose.sources.GeoJsonSource
+import org.maplibre.compose.sources.Source
 import org.maplibre.compose.sources.VectorSource
 import org.maplibre.spatialk.geojson.dsl.featureCollectionOf
 
 @OptIn(ExperimentalTestApi::class)
 abstract class StyleNodeTest {
-  private val testSources by lazy {
-    listOf(
-      VectorSource("foo", "https://example.com/{z}/{x}/{y}.pbf"),
-      GeoJsonSource("bar", GeoJsonData.Features(featureCollectionOf()), GeoJsonOptions()),
-      GeoJsonSource("baz", GeoJsonData.Features(featureCollectionOf()), GeoJsonOptions()),
-    )
-  }
+  private val testSources by
+    lazy<List<Source>> {
+      listOf(
+        VectorSource("foo", "https://example.com/{z}/{x}/{y}.pbf"),
+        GeoJsonSource("bar", GeoJsonData.Features(featureCollectionOf()), GeoJsonOptions()),
+        GeoJsonSource("baz", GeoJsonData.Features(featureCollectionOf()), GeoJsonOptions()),
+      )
+    }
 
-  private val testLayers by lazy {
-    listOf(
-      LineLayer("foo", testSources[0]),
-      LineLayer("bar", testSources[1]),
-      LineLayer("baz", testSources[2]),
-    )
-  }
+  private val testLayers by
+    lazy<List<Layer>> {
+      listOf(
+        LineLayer("foo", testSources[0]),
+        LineLayer("bar", testSources[1]),
+        LineLayer("baz", testSources[2]),
+      )
+    }
 
   private fun makeStyleNode(): StyleNode {
     return StyleNode(SafeStyle(FakeStyle(emptyList(), testSources, testLayers)), null)

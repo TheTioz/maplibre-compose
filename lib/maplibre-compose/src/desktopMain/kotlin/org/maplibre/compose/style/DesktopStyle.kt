@@ -2,13 +2,23 @@ package org.maplibre.compose.style
 
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.maplibre.compose.layers.BackgroundLayer
 import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layers.DesktopStyleLayer
+import org.maplibre.compose.layers.FillExtrusionLayer
 import org.maplibre.compose.layers.FillLayer
+import org.maplibre.compose.layers.HeatmapLayer
+import org.maplibre.compose.layers.HillshadeLayer
 import org.maplibre.compose.layers.Layer
+import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.layers.RasterLayer
+import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.layers.UnknownLayer
 import org.maplibre.compose.sources.DesktopStyleSource
 import org.maplibre.compose.sources.GeoJsonData
@@ -34,12 +44,9 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
   private val userSources = mutableMapOf<String, Source>()
   private val userLayers = mutableMapOf<String, Layer>()
 
-  private fun getStyleJsonObject(): JsonObject? {
-    return runCatching { Json.parseToJsonElement(impl.getStyleJSON()).jsonObject }.getOrNull()
-  }
-
-  private fun getStyleSources(): JsonObject {
-    return getStyleJsonObject()?.get("sources")?.jsonObject ?: JsonObject(emptyMap())
+  private fun getStyleSourceJsonObject(id: String): JsonObject? {
+    val sourceJson = impl.getStyleSourceJSON(id) ?: return null
+    return runCatching { Json.parseToJsonElement(sourceJson).jsonObject }.getOrNull()
   }
 
   private fun getStyleLayerJsonObject(id: String): JsonObject? {
@@ -48,11 +55,11 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
   }
 
   private fun getStyleSourceIds(): List<String> {
-    return impl.getStyleSourceIds().asList()
+    return impl.getStyleSourceIds()?.asList() ?: emptyList()
   }
 
   private fun getStyleLayerIds(): List<String> {
-    return impl.getStyleLayerIds().asList()
+    return impl.getStyleLayerIds()?.asList() ?: emptyList()
   }
 
   override fun addImage(
@@ -68,27 +75,24 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
     userSources[id]?.let {
       return it
     }
-    if (id !in getStyleSourceIds()) return null
-    val sourceJson = getStyleSources()[id]?.asJsonObjectOrNull() ?: return UnknownSource(id = id)
+    if (!impl.hasStyleSource(id)) return null
+    val sourceJson = getStyleSourceJsonObject(id) ?: return UnknownSource(id = id)
     return createStyleSource(id = id, sourceJson = sourceJson)
   }
 
   override fun getSources(): List<Source> {
     val styleSourceIds = getStyleSourceIds()
-    val styleSources = getStyleSources()
     return buildList {
       styleSourceIds.forEach { sourceId ->
         add(
           userSources[sourceId]
-            ?: styleSources[sourceId]?.asJsonObjectOrNull()?.let { sourceJson ->
+            ?: getStyleSourceJsonObject(sourceId)?.let { sourceJson ->
               createStyleSource(id = sourceId, sourceJson = sourceJson)
             }
             ?: UnknownSource(id = sourceId)
         )
       }
-      userSources.forEach { (sourceId, source) ->
-        if (sourceId !in styleSourceIds) add(source)
-      }
+      userSources.forEach { (sourceId, source) -> if (sourceId !in styleSourceIds) add(source) }
     }
   }
 
@@ -116,15 +120,14 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
   }
 
   override fun getLayers(): List<Layer> {
-    val styleLayers = getStyleLayerIds().mapNotNull { layerId ->
-      getStyleLayerJsonObject(layerId)?.let(::createStyleLayer)
-    }
+    val styleLayers =
+      getStyleLayerIds().mapNotNull { layerId ->
+        getStyleLayerJsonObject(layerId)?.let(::createStyleLayer)
+      }
     val baseLayerIds = styleLayers.mapTo(linkedSetOf()) { it.id }
     return buildList {
       addAll(styleLayers)
-      userLayers.forEach { (layerId, layer) ->
-        if (layerId !in baseLayerIds) add(layer)
-      }
+      userLayers.forEach { (layerId, layer) -> if (layerId !in baseLayerIds) add(layer) }
     }
   }
 
@@ -149,26 +152,17 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
   }
 
   override fun removeLayer(layer: Layer) {
-    when (layer) {
-      is CircleLayer -> {
+    (layer as? DesktopStyleLayer)?.let {
+      if (impl.getStyleLayerJSON(layer.id) != null) {
         impl.removeStyleLayer(layer.id)
-        layer.removeFromMap()
       }
-      is FillLayer -> {
-        impl.removeStyleLayer(layer.id)
-        layer.removeFromMap()
-      }
-      else -> {}
+      it.removeFromMap()
     }
     userLayers.remove(layer.id)
   }
 
   private fun addLayerBefore(layer: Layer, beforeLayerId: String?) {
-    when (layer) {
-      is CircleLayer -> layer.addToMap(impl, beforeLayerId)
-      is FillLayer -> layer.addToMap(impl, beforeLayerId)
-      else -> {}
-    }
+    (layer as? DesktopStyleLayer)?.addToMap(impl, beforeLayerId)
     userLayers[layer.id] = layer
   }
 
@@ -190,7 +184,9 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
         is JsonElement -> {
           val stringData = dataElement.contentOrNull()
           if (stringData == null) GeoJsonData.JsonString(dataElement.toString())
-          else if (stringData.trimStart().startsWith("{") || stringData.trimStart().startsWith("[")) {
+          else if (
+            stringData.trimStart().startsWith("{") || stringData.trimStart().startsWith("[")
+          ) {
             GeoJsonData.JsonString(stringData)
           } else {
             GeoJsonData.Uri(stringData)
@@ -209,22 +205,27 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
           cluster = sourceJson.booleanOrNull("cluster") ?: false,
           clusterRadius = sourceJson.intOrNull("clusterRadius") ?: 50,
           clusterMinPoints = sourceJson.intOrNull("clusterMinPoints") ?: 2,
-          clusterMaxZoom = sourceJson.intOrNull("clusterMaxZoom")
-            ?: ((sourceJson.intOrNull("maxzoom") ?: SourceDefaults.MAX_ZOOM) - 1),
+          clusterMaxZoom =
+            sourceJson.intOrNull("clusterMaxZoom")
+              ?: ((sourceJson.intOrNull("maxzoom") ?: SourceDefaults.MAX_ZOOM) - 1),
           lineMetrics = sourceJson.booleanOrNull("lineMetrics") ?: false,
         ),
     )
   }
 
   private fun createVectorSource(id: String, sourceJson: JsonObject): Source {
-    sourceJson.stringOrNull("url")?.let { return VectorSource(id = id, uri = it) }
+    sourceJson.stringOrNull("url")?.let {
+      return VectorSource(id = id, uri = it)
+    }
     val tiles = sourceJson.stringArrayOrNull("tiles") ?: return UnknownSource(id = id)
     return VectorSource(id = id, tiles = tiles, options = sourceJson.toTileSetOptions())
   }
 
   private fun createRasterSource(id: String, sourceJson: JsonObject): Source {
     val tileSize = sourceJson.intOrNull("tileSize") ?: SourceDefaults.RASTER_TILE_SIZE
-    sourceJson.stringOrNull("url")?.let { return RasterSource(id = id, uri = it, tileSize = tileSize) }
+    sourceJson.stringOrNull("url")?.let {
+      return RasterSource(id = id, uri = it, tileSize = tileSize)
+    }
     val tiles = sourceJson.stringArrayOrNull("tiles") ?: return UnknownSource(id = id)
     return RasterSource(
       id = id,
@@ -242,7 +243,8 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
     val tiles = sourceJson.stringArrayOrNull("tiles") ?: return UnknownSource(id = id)
     val encoding =
       when (sourceJson.stringOrNull("encoding")) {
-        null, RasterDemEncoding.Mapbox.value -> RasterDemEncoding.Mapbox
+        null,
+        RasterDemEncoding.Mapbox.value -> RasterDemEncoding.Mapbox
         RasterDemEncoding.Terrarium.value -> RasterDemEncoding.Terrarium
         else -> return UnknownSource(id = id)
       }
@@ -264,14 +266,34 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
   private fun createStyleLayer(layerJson: JsonObject): Layer {
     val id = layerJson.stringOrNull("id") ?: return UnknownLayer()
     return when (layerJson.stringOrNull("type")) {
+      "background" -> createBackgroundLayer(id = id, layerJson = layerJson)
       "circle" -> createCircleLayer(id = id, layerJson = layerJson)
       "fill" -> createFillLayer(id = id, layerJson = layerJson)
+      "fill-extrusion" -> createFillExtrusionLayer(id = id, layerJson = layerJson)
+      "heatmap" -> createHeatmapLayer(id = id, layerJson = layerJson)
+      "hillshade" -> createHillshadeLayer(id = id, layerJson = layerJson)
+      "line" -> createLineLayer(id = id, layerJson = layerJson)
+      "raster" -> createRasterLayer(id = id, layerJson = layerJson)
+      "symbol" -> createSymbolLayer(id = id, layerJson = layerJson)
       else -> createUnknownLayer(id = id, layerJson = layerJson)
     }
   }
 
+  private fun createBackgroundLayer(id: String, layerJson: JsonObject): Layer {
+    return BackgroundLayer(id = id).also { layer ->
+      layer.hydrateFromStyle(
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
   private fun createCircleLayer(id: String, layerJson: JsonObject): Layer {
-    val sourceId = layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
     val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
     return CircleLayer(id = id, source = source).also { layer ->
       layer.hydrateFromStyle(
@@ -281,11 +303,13 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
         visible = layerJson.visibilityOrNull(),
         properties = layerJson.toLayerPropertyJsonMap(),
       )
+      layer.attachToExistingMap(impl)
     }
   }
 
   private fun createFillLayer(id: String, layerJson: JsonObject): Layer {
-    val sourceId = layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
     val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
     return FillLayer(id = id, source = source).also { layer ->
       layer.hydrateFromStyle(
@@ -295,6 +319,101 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
         visible = layerJson.visibilityOrNull(),
         properties = layerJson.toLayerPropertyJsonMap(),
       )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
+  private fun createFillExtrusionLayer(id: String, layerJson: JsonObject): Layer {
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
+    return FillExtrusionLayer(id = id, source = source).also { layer ->
+      layer.hydrateFromStyle(
+        sourceLayer = layerJson.stringOrNull("source-layer"),
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
+  private fun createHeatmapLayer(id: String, layerJson: JsonObject): Layer {
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
+    return HeatmapLayer(id = id, source = source).also { layer ->
+      layer.hydrateFromStyle(
+        sourceLayer = layerJson.stringOrNull("source-layer"),
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
+  private fun createHillshadeLayer(id: String, layerJson: JsonObject): Layer {
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
+    return HillshadeLayer(id = id, source = source).also { layer ->
+      layer.hydrateFromStyle(
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
+  private fun createLineLayer(id: String, layerJson: JsonObject): Layer {
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
+    return LineLayer(id = id, source = source).also { layer ->
+      layer.hydrateFromStyle(
+        sourceLayer = layerJson.stringOrNull("source-layer"),
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
+  private fun createRasterLayer(id: String, layerJson: JsonObject): Layer {
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
+    return RasterLayer(id = id, source = source).also { layer ->
+      layer.hydrateFromStyle(
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
+    }
+  }
+
+  private fun createSymbolLayer(id: String, layerJson: JsonObject): Layer {
+    val sourceId =
+      layerJson.stringOrNull("source") ?: return createUnknownLayer(id = id, layerJson = layerJson)
+    val source = getSource(sourceId) ?: UnknownSource(id = sourceId)
+    return SymbolLayer(id = id, source = source).also { layer ->
+      layer.hydrateFromStyle(
+        sourceLayer = layerJson.stringOrNull("source-layer"),
+        minZoom = layerJson.floatOrNull("minzoom"),
+        maxZoom = layerJson.floatOrNull("maxzoom"),
+        visible = layerJson.visibilityOrNull(),
+        properties = layerJson.toLayerPropertyJsonMap(),
+      )
+      layer.attachToExistingMap(impl)
     }
   }
 
@@ -378,7 +497,8 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
   private fun JsonObject.booleanOrNull(key: String): Boolean? =
     stringOrNull(key)?.lowercase()?.toBooleanStrictOrNull()
 
-  private fun JsonArray.doubleOrNull(index: Int): Double? = getOrNull(index).contentOrNull()?.toDoubleOrNull()
+  private fun JsonArray.doubleOrNull(index: Int): Double? =
+    getOrNull(index).contentOrNull()?.toDoubleOrNull()
 
   private fun JsonArray.toPositionOrNull(): Position? {
     val longitude = doubleOrNull(0) ?: return null
@@ -386,9 +506,11 @@ internal class DesktopStyle(internal val impl: MapLibreMap) : Style {
     return Position(longitude = longitude, latitude = latitude)
   }
 
-  private fun JsonElement?.asJsonObjectOrNull(): JsonObject? = runCatching { this?.jsonObject }.getOrNull()
+  private fun JsonElement?.asJsonObjectOrNull(): JsonObject? =
+    runCatching { this?.jsonObject }.getOrNull()
 
-  private fun JsonElement?.asJsonArrayOrNull(): JsonArray? = runCatching { this?.jsonArray }.getOrNull()
+  private fun JsonElement?.asJsonArrayOrNull(): JsonArray? =
+    runCatching { this?.jsonArray }.getOrNull()
 
   private fun JsonElement?.contentOrNull(): String? =
     runCatching { this?.jsonPrimitive?.content }.getOrNull()

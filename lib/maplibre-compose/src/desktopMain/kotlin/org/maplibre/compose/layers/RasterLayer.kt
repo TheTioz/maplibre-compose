@@ -5,40 +5,55 @@ import org.maplibre.compose.expressions.value.FloatValue
 import org.maplibre.compose.expressions.value.MillisecondsValue
 import org.maplibre.compose.expressions.value.RasterResampling
 import org.maplibre.compose.sources.Source
+import org.maplibre.kmp.native.map.MapLibreMap
 
 internal actual class RasterLayer actual constructor(id: String, actual val source: Source) :
-  Layer() {
-  override val impl = TODO()
+  DesktopLayer() {
+  override val id: String = id
+
+  override fun addToMap(map: MapLibreMap, beforeLayerId: String?) {
+    map.addRasterLayer(id = id, sourceId = source.id, beforeLayerId = beforeLayerId)
+    bindAfterAdd(map)
+  }
+
+  internal fun hydrateFromStyle(
+    minZoom: Float?,
+    maxZoom: Float?,
+    visible: Boolean?,
+    properties: Map<String, String>,
+  ) {
+    hydrateStyle(minZoom, maxZoom, visible, properties)
+  }
 
   actual fun setRasterOpacity(opacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("raster-opacity", opacity)
   }
 
   actual fun setRasterHueRotate(hueRotate: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("raster-hue-rotate", hueRotate)
   }
 
   actual fun setRasterBrightnessMin(brightnessMin: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("raster-brightness-min", brightnessMin)
   }
 
   actual fun setRasterBrightnessMax(brightnessMax: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("raster-brightness-max", brightnessMax)
   }
 
   actual fun setRasterSaturation(saturation: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("raster-saturation", saturation)
   }
 
   actual fun setRasterContrast(contrast: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("raster-contrast", contrast)
   }
 
   actual fun setRasterResampling(resampling: CompiledExpression<RasterResampling>) {
-    TODO()
+    setProperty("raster-resampling", resampling)
   }
 
   actual fun setRasterFadeDuration(fadeDuration: CompiledExpression<MillisecondsValue>) {
-    TODO()
+    setProperty("raster-fade-duration", fadeDuration)
   }
 }

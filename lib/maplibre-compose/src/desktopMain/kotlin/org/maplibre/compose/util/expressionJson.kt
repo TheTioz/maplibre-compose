@@ -58,7 +58,7 @@ private fun buildLiteralObject(
   if (inLiteral) {
     JsonObject(buildMap(block))
   } else {
-    JsonObject(mapOf("literal" to JsonObject(buildMap(block))))
+    JsonArray(listOf(JsonPrimitive("literal"), JsonObject(buildMap(block))))
   }
 
 private fun CompiledExpression<*>.normalizeJsonLike(inLiteral: Boolean): JsonElement =

@@ -1,12 +1,10 @@
 package org.maplibre.compose.sources
 
 import androidx.compose.ui.graphics.ImageBitmap
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import org.maplibre.kmp.native.map.MapLibreMap
 import org.maplibre.compose.util.PositionQuad
+import org.maplibre.kmp.native.map.MapLibreMap
 
-public actual class ImageSource : Source(), DesktopStyleSource {
+public actual class ImageSource : Source, DesktopStyleSource {
   internal override val id: String
   override val impl: Any? = Unit
   override val isStyleSourceAttached: Boolean
@@ -18,22 +16,14 @@ public actual class ImageSource : Source(), DesktopStyleSource {
   private var map: MapLibreMap? = null
   private var isAttachedToStyleSource = false
 
-  public actual constructor(
-    id: String,
-    position: PositionQuad,
-    image: ImageBitmap,
-  ) {
+  public actual constructor(id: String, position: PositionQuad, image: ImageBitmap) {
     this.id = id
     this.bounds = position
     this.image = image
     this.uri = null
   }
 
-  public actual constructor(
-    id: String,
-    position: PositionQuad,
-    uri: String,
-  ) {
+  public actual constructor(id: String, position: PositionQuad, uri: String) {
     this.id = id
     this.bounds = position
     this.uri = uri
@@ -44,14 +34,14 @@ public actual class ImageSource : Source(), DesktopStyleSource {
     this.map = map
     map.addImageSource(
       id = id,
-      topLeftLat = bounds.topLeft.lat,
-      topLeftLon = bounds.topLeft.lon,
-      topRightLat = bounds.topRight.lat,
-      topRightLon = bounds.topRight.lon,
-      bottomRightLat = bounds.bottomRight.lat,
-      bottomRightLon = bounds.bottomRight.lon,
-      bottomLeftLat = bounds.bottomLeft.lat,
-      bottomLeftLon = bounds.bottomLeft.lon,
+      topLeftLat = bounds.topLeft.latitude,
+      topLeftLon = bounds.topLeft.longitude,
+      topRightLat = bounds.topRight.latitude,
+      topRightLon = bounds.topRight.longitude,
+      bottomRightLat = bounds.bottomRight.latitude,
+      bottomRightLon = bounds.bottomRight.longitude,
+      bottomLeftLat = bounds.bottomLeft.latitude,
+      bottomLeftLon = bounds.bottomLeft.longitude,
     )
     isAttachedToStyleSource = true
     applyCurrentContent(map)
@@ -67,14 +57,14 @@ public actual class ImageSource : Source(), DesktopStyleSource {
     withBoundSourceOrFallback { currentMap ->
       currentMap.setImageSourceBounds(
         id = id,
-        topLeftLat = bounds.topLeft.lat,
-        topLeftLon = bounds.topLeft.lon,
-        topRightLat = bounds.topRight.lat,
-        topRightLon = bounds.topRight.lon,
-        bottomRightLat = bounds.bottomRight.lat,
-        bottomRightLon = bounds.bottomRight.lon,
-        bottomLeftLat = bounds.bottomLeft.lat,
-        bottomLeftLon = bounds.bottomLeft.lon,
+        topLeftLat = bounds.topLeft.latitude,
+        topLeftLon = bounds.topLeft.longitude,
+        topRightLat = bounds.topRight.latitude,
+        topRightLon = bounds.topRight.longitude,
+        bottomRightLat = bounds.bottomRight.latitude,
+        bottomRightLon = bounds.bottomRight.longitude,
+        bottomLeftLat = bounds.bottomLeft.latitude,
+        bottomLeftLon = bounds.bottomLeft.longitude,
       )
     }
   }
@@ -95,9 +85,7 @@ public actual class ImageSource : Source(), DesktopStyleSource {
   public actual fun setUri(uri: String) {
     this.uri = uri
     this.image = null
-    withBoundSourceOrFallback { boundMap ->
-      boundMap.setImageSourceUri(id = id, uri = uri)
-    }
+    withBoundSourceOrFallback { boundMap -> boundMap.setImageSourceUri(id = id, uri = uri) }
   }
 
   private fun mapForInteraction(): MapLibreMap? {
@@ -137,10 +125,7 @@ public actual class ImageSource : Source(), DesktopStyleSource {
   }
 
   private fun hasSource(map: MapLibreMap): Boolean {
-    return runCatching {
-        Json.parseToJsonElement(map.getStyleJSON()).jsonObject["sources"]?.jsonObject?.containsKey(id)
-      }
-      .getOrNull() == true
+    return map.hasStyleSource(id)
   }
 
   private fun Throwable.isMissingSourceError(sourceId: String): Boolean {

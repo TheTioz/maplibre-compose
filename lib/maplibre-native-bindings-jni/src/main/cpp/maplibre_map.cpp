@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -12,8 +13,15 @@
 #include <mbgl/style/conversion/json.hpp>
 #include <mbgl/style/expression/value.hpp>
 #include <mbgl/style/layer.hpp>
+#include <mbgl/style/layers/background_layer.hpp>
 #include <mbgl/style/layers/circle_layer.hpp>
+#include <mbgl/style/layers/fill_extrusion_layer.hpp>
 #include <mbgl/style/layers/fill_layer.hpp>
+#include <mbgl/style/layers/heatmap_layer.hpp>
+#include <mbgl/style/layers/hillshade_layer.hpp>
+#include <mbgl/style/layers/line_layer.hpp>
+#include <mbgl/style/layers/raster_layer.hpp>
+#include <mbgl/style/layers/symbol_layer.hpp>
 #include <mbgl/style/source.hpp>
 #include <mbgl/style/sources/geojson_source.hpp>
 #include <mbgl/style/sources/geojson_source_impl.hpp>
@@ -29,6 +37,8 @@
 #include <mbgl/util/rapidjson.hpp>
 
 #include <jni.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 #include <smjni/java_exception.h>
 #include <smjni/java_string.h>
 
@@ -97,41 +107,61 @@ auto parseGeoJsonOrThrow(const std::string& json) -> mbgl::GeoJSON {
   }
 }
 
-auto toClusterIdOrThrow(const mbgl::Feature& feature) -> std::uint32_t {
-  const auto clusterIdIt = feature.properties.find("cluster_id");
-  if (clusterIdIt == feature.properties.end()) {
-    throw std::runtime_error("Feature does not contain a cluster_id property");
-  }
-  const auto& clusterIdValue = clusterIdIt->second;
-  if (clusterIdValue.is<double>()) {
-    return static_cast<std::uint32_t>(clusterIdValue.get<double>());
-  }
-  if (clusterIdValue.is<uint64_t>()) {
-    return static_cast<std::uint32_t>(clusterIdValue.get<uint64_t>());
-  }
-  if (clusterIdValue.is<int64_t>()) {
-    return static_cast<std::uint32_t>(
-      std::max<int64_t>(0, clusterIdValue.get<int64_t>())
-    );
-  }
-  throw std::runtime_error("cluster_id has an unsupported value type");
-}
-
 auto toTileCoordinateSystem(jint value) -> mbgl::Tileset::Scheme {
   return value == 1 ? mbgl::Tileset::Scheme::TMS : mbgl::Tileset::Scheme::XYZ;
 }
 
+template <class Writer>
+void writeJsonValue(Writer& writer, const mbgl::Value& value) {
+  value.match(
+    [&writer](const mbgl::NullValue&) { writer.Null(); },
+    [&writer](bool booleanValue) { writer.Bool(booleanValue); },
+    [&writer](uint64_t unsignedValue) { writer.Uint64(unsignedValue); },
+    [&writer](int64_t signedValue) { writer.Int64(signedValue); },
+    [&writer](double doubleValue) { writer.Double(doubleValue); },
+    [&writer](const std::string& stringValue) {
+      writer.String(
+        stringValue.c_str(),
+        static_cast<rapidjson::SizeType>(stringValue.size())
+      );
+    },
+    [&writer](const mapbox::base::ValueArray& arrayValue) {
+      writer.StartArray();
+      for (const auto& entry : arrayValue) {
+        writeJsonValue(writer, entry);
+      }
+      writer.EndArray();
+    },
+    [&writer](const mapbox::base::ValueObject& objectValue) {
+      writer.StartObject();
+      for (const auto& [key, entry] : objectValue) {
+        writer.Key(key.c_str(), static_cast<rapidjson::SizeType>(key.size()));
+        writeJsonValue(writer, entry);
+      }
+      writer.EndObject();
+    }
+  );
+}
+
+auto toJsonString(const mbgl::Value& value) -> std::string {
+  rapidjson::StringBuffer buffer;
+  rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+  writeJsonValue(writer, value);
+  return buffer.GetString();
+}
+
 auto toJavaStringArray(JNIEnv* env, const std::vector<std::string>& values)
-  -> jobjectArray {
+  -> jobject {
   auto* stringClass = env->FindClass("java/lang/String");
   auto result = env->NewObjectArray(
     static_cast<jsize>(values.size()), stringClass, nullptr
   );
   for (jsize i = 0; i < static_cast<jsize>(values.size()); ++i) {
-    auto javaString = smjni::java_string_create(env, values[static_cast<size_t>(i)]);
-    env->SetObjectArrayElement(result, i, javaString.get());
+    auto javaString =
+      smjni::java_string_create(env, values[static_cast<size_t>(i)]);
+    env->SetObjectArrayElement(result, i, javaString.c_ptr());
   }
-  return result;
+  return static_cast<jobject>(result);
 }
 
 auto toUint8Clamped(jint value) -> uint8_t {
@@ -142,12 +172,14 @@ auto toUint16Clamped(jint value) -> uint16_t {
   return static_cast<uint16_t>(std::clamp(value, 0, 65535));
 }
 
-auto parseTileUrlsOrThrow(const std::string& sourceData) -> std::vector<std::string> {
+auto parseTileUrlsOrThrow(const std::string& sourceData)
+  -> std::vector<std::string> {
   mbgl::JSDocument document;
   document.Parse<0>(sourceData.c_str());
   if (document.HasParseError()) {
     throw std::runtime_error(
-      "Failed to parse tile source list JSON: " + mbgl::formatJSONParseError(document)
+      "Failed to parse tile source list JSON: " +
+      mbgl::formatJSONParseError(document)
     );
   }
   if (!document.IsArray()) {
@@ -167,8 +199,9 @@ auto parseTileUrlsOrThrow(const std::string& sourceData) -> std::vector<std::str
 
 auto makeTileSourceData(
   const std::string& sourceData, jboolean isTileSet, jint minZoom, jint maxZoom,
-  jint tileCoordinateSystem, const std::string& attributionHtml, jdouble bboxNorth,
-  jdouble bboxEast, jdouble bboxSouth, jdouble bboxWest, jboolean hasBoundingBox
+  jint tileCoordinateSystem, const std::string& attributionHtml,
+  jdouble bboxNorth, jdouble bboxEast, jdouble bboxSouth, jdouble bboxWest,
+  jboolean hasBoundingBox
 ) -> mbgl::variant<std::string, mbgl::Tileset> {
   if (isTileSet == JNI_FALSE) {
     return sourceData;
@@ -178,8 +211,9 @@ auto makeTileSourceData(
   tileSet.scheme = toTileCoordinateSystem(tileCoordinateSystem);
   tileSet.attribution = attributionHtml;
   if (hasBoundingBox != JNI_FALSE) {
-    tileSet.bounds =
-      mbgl::LatLngBounds::hull(mbgl::LatLng(bboxSouth, bboxWest), mbgl::LatLng(bboxNorth, bboxEast));
+    tileSet.bounds = mbgl::LatLngBounds::hull(
+      mbgl::LatLng(bboxSouth, bboxWest), mbgl::LatLng(bboxNorth, bboxEast)
+    );
   }
   return tileSet;
 }
@@ -196,9 +230,9 @@ auto toRasterDemEncoding(jint demEncoding) -> mbgl::Tileset::DEMEncoding {
 }
 
 auto makeImageCoordinates(
-  jdouble topLeftLat, jdouble topLeftLon, jdouble topRightLat, jdouble topRightLon,
-  jdouble bottomRightLat, jdouble bottomRightLon, jdouble bottomLeftLat,
-  jdouble bottomLeftLon
+  jdouble topLeftLat, jdouble topLeftLon, jdouble topRightLat,
+  jdouble topRightLon, jdouble bottomRightLat, jdouble bottomRightLon,
+  jdouble bottomLeftLat, jdouble bottomLeftLon
 ) -> std::array<mbgl::LatLng, 4> {
   return {
     mbgl::LatLng(topLeftLat, topLeftLon),
@@ -217,7 +251,9 @@ auto toPremultipliedImageOrThrow(
   const jsize expectedLength = static_cast<jsize>(width * height);
   const jsize actualLength = env->GetArrayLength(pixels);
   if (actualLength != expectedLength) {
-    throw std::runtime_error("Pixel array length does not match image dimensions");
+    throw std::runtime_error(
+      "Pixel array length does not match image dimensions"
+    );
   }
 
   std::vector<jint> argbPixels(static_cast<size_t>(actualLength));
@@ -235,10 +271,11 @@ auto toPremultipliedImageOrThrow(
     image.data[index * 4] = static_cast<uint8_t>((pixel >> 16) & 0xFF);     // R
     image.data[index * 4 + 1] = static_cast<uint8_t>((pixel >> 8) & 0xFF);  // G
     image.data[index * 4 + 2] = static_cast<uint8_t>(pixel & 0xFF);         // B
-    image.data[index * 4 + 3] = static_cast<uint8_t>((pixel >> 24) & 0xFF); // A
+    image.data[index * 4 + 3] =
+      static_cast<uint8_t>((pixel >> 24) & 0xFF);  // A
   }
 
-  return mbgl::premultiply(std::move(image));
+  return mbgl::util::premultiply(std::move(image));
 }
 
 auto getGeoJsonSourceOrThrow(
@@ -280,6 +317,40 @@ auto getLayerOrThrow(mbgl::style::Style& style, const std::string& layerId)
     throw std::runtime_error("Layer '" + layerId + "' does not exist");
   }
   return layer;
+}
+
+auto toOptionalCppString(JNIEnv* env, jstring value)
+  -> std::optional<std::string> {
+  if (value == nullptr) return std::nullopt;
+  return smjni::java_string_to_cpp(env, value);
+}
+
+template <typename LayerType>
+void addStyleLayerWithSource(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  withMapWrapper(env, map, [env, id, sourceId, beforeLayerId](auto wrapper) {
+    auto layerId = smjni::java_string_to_cpp(env, id);
+    auto source = smjni::java_string_to_cpp(env, sourceId);
+    auto before = toOptionalCppString(env, beforeLayerId);
+    wrapper->map->getStyle().addLayer(
+      std::make_unique<LayerType>(layerId, source), before
+    );
+  });
+}
+
+template <typename LayerType>
+void addStyleLayerWithoutSource(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring beforeLayerId
+) {
+  withMapWrapper(env, map, [env, id, beforeLayerId](auto wrapper) {
+    auto layerId = smjni::java_string_to_cpp(env, id);
+    auto before = toOptionalCppString(env, beforeLayerId);
+    wrapper->map->getStyle().addLayer(
+      std::make_unique<LayerType>(layerId), before
+    );
+  });
 }
 
 }  // namespace
@@ -326,8 +397,9 @@ auto JNICALL MapLibreMap_class::getStyleJSON(JNIEnv* env, jMapLibreMap map)
   });
 }
 
-auto JNICALL MapLibreMap_class::getStyleSourceIds(JNIEnv* env, jMapLibreMap map)
-  -> jobjectArray {
+auto JNICALL
+MapLibreMap_class::getStyleSourceIdsNative(JNIEnv* env, jMapLibreMap map)
+  -> jobject {
   return withMapWrapper(env, map, [env](auto wrapper) {
     std::vector<std::string> sourceIds;
     for (const auto* source : wrapper->map->getStyle().getSources()) {
@@ -337,8 +409,50 @@ auto JNICALL MapLibreMap_class::getStyleSourceIds(JNIEnv* env, jMapLibreMap map)
   });
 }
 
-auto JNICALL MapLibreMap_class::getStyleLayerIds(JNIEnv* env, jMapLibreMap map)
-  -> jobjectArray {
+auto JNICALL
+MapLibreMap_class::hasStyleSource(JNIEnv* env, jMapLibreMap map, jstring id)
+  -> jboolean {
+  return withMapWrapper(env, map, [env, id](auto wrapper) {
+    auto sourceId = smjni::java_string_to_cpp(env, id);
+    return static_cast<jboolean>(
+      wrapper->map->getStyle().getSource(sourceId) != nullptr
+    );
+  });
+}
+
+auto JNICALL
+MapLibreMap_class::getStyleSourceJSON(JNIEnv* env, jMapLibreMap map, jstring id)
+  -> jstring {
+  return withMapWrapper(env, map, [env, id](auto wrapper) {
+    auto sourceId = smjni::java_string_to_cpp(env, id);
+    if (wrapper->map->getStyle().getSource(sourceId) == nullptr) {
+      return static_cast<jstring>(nullptr);
+    }
+    auto styleJson = wrapper->map->getStyle().getJSON();
+    mbgl::JSDocument document;
+    document.Parse<0>(styleJson.c_str());
+    if (document.HasParseError() || !document.IsObject()) {
+      return static_cast<jstring>(nullptr);
+    }
+    auto sourcesIt = document.FindMember("sources");
+    if (sourcesIt == document.MemberEnd() || !sourcesIt->value.IsObject()) {
+      return static_cast<jstring>(nullptr);
+    }
+    auto sourceIt = sourcesIt->value.FindMember(sourceId.c_str());
+    if (sourceIt == sourcesIt->value.MemberEnd()) {
+      return static_cast<jstring>(nullptr);
+    }
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+    sourceIt->value.Accept(writer);
+    return smjni::java_string_create(env, std::string(buffer.GetString()))
+      .release();
+  });
+}
+
+auto JNICALL
+MapLibreMap_class::getStyleLayerIdsNative(JNIEnv* env, jMapLibreMap map)
+  -> jobject {
   return withMapWrapper(env, map, [env](auto wrapper) {
     std::vector<std::string> layerIds;
     for (const auto* layer : wrapper->map->getStyle().getLayers()) {
@@ -348,16 +462,14 @@ auto JNICALL MapLibreMap_class::getStyleLayerIds(JNIEnv* env, jMapLibreMap map)
   });
 }
 
-auto JNICALL MapLibreMap_class::getStyleLayerJSON(
-  JNIEnv* env, jMapLibreMap map, jstring id
-) -> jstring {
+auto JNICALL
+MapLibreMap_class::getStyleLayerJSON(JNIEnv* env, jMapLibreMap map, jstring id)
+  -> jstring {
   return withMapWrapper(env, map, [env, id](auto wrapper) {
     auto layerId = smjni::java_string_to_cpp(env, id);
     const auto* layer = wrapper->map->getStyle().getLayer(layerId);
     if (layer == nullptr) return static_cast<jstring>(nullptr);
-    return smjni::java_string_create(
-             env, mbgl::style::expression::stringify(layer->serialize())
-    )
+    return smjni::java_string_create(env, toJsonString(layer->serialize()))
       .release();
   });
 }
@@ -415,17 +527,16 @@ void JNICALL MapLibreMap_class::setGeoJsonSourceData(
 }
 
 void JNICALL MapLibreMap_class::addRasterSource(
-  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceData, jboolean isTileSet,
-  jint tileSize, jint minZoom, jint maxZoom, jint tileCoordinateSystem,
-  jstring attributionHtml, jdouble bboxNorth, jdouble bboxEast, jdouble bboxSouth,
-  jdouble bboxWest, jboolean hasBoundingBox
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceData,
+  jboolean isTileSet, jint tileSize, jint minZoom, jint maxZoom,
+  jint tileCoordinateSystem, jstring attributionHtml, jdouble bboxNorth,
+  jdouble bboxEast, jdouble bboxSouth, jdouble bboxWest, jboolean hasBoundingBox
 ) {
   withMapWrapper(
     env, map,
-    [env, id, sourceData, isTileSet, tileSize, minZoom, maxZoom, tileCoordinateSystem,
-     attributionHtml, bboxNorth, bboxEast, bboxSouth, bboxWest, hasBoundingBox](
-      auto wrapper
-    ) {
+    [env, id, sourceData, isTileSet, tileSize, minZoom, maxZoom,
+     tileCoordinateSystem, attributionHtml, bboxNorth, bboxEast, bboxSouth,
+     bboxWest, hasBoundingBox](auto wrapper) {
       auto sourceId = smjni::java_string_to_cpp(env, id);
       auto sourceDataStr = smjni::java_string_to_cpp(env, sourceData);
       auto attribution = smjni::java_string_to_cpp(env, attributionHtml);
@@ -443,17 +554,16 @@ void JNICALL MapLibreMap_class::addRasterSource(
 }
 
 void JNICALL MapLibreMap_class::addVectorSource(
-  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceData, jboolean isTileSet,
-  jint minZoom, jint maxZoom, jint tileCoordinateSystem, jstring attributionHtml,
-  jdouble bboxNorth, jdouble bboxEast, jdouble bboxSouth, jdouble bboxWest,
-  jboolean hasBoundingBox
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceData,
+  jboolean isTileSet, jint minZoom, jint maxZoom, jint tileCoordinateSystem,
+  jstring attributionHtml, jdouble bboxNorth, jdouble bboxEast,
+  jdouble bboxSouth, jdouble bboxWest, jboolean hasBoundingBox
 ) {
   withMapWrapper(
     env, map,
     [env, id, sourceData, isTileSet, minZoom, maxZoom, tileCoordinateSystem,
-     attributionHtml, bboxNorth, bboxEast, bboxSouth, bboxWest, hasBoundingBox](
-      auto wrapper
-    ) {
+     attributionHtml, bboxNorth, bboxEast, bboxSouth, bboxWest,
+     hasBoundingBox](auto wrapper) {
       auto sourceId = smjni::java_string_to_cpp(env, id);
       auto sourceDataStr = smjni::java_string_to_cpp(env, sourceData);
       std::unique_ptr<mbgl::style::VectorSource> source;
@@ -466,10 +576,10 @@ void JNICALL MapLibreMap_class::addVectorSource(
           sourceId,
           makeTileSourceData(
             sourceDataStr, isTileSet, minZoom, maxZoom, tileCoordinateSystem,
-            attribution, bboxNorth, bboxEast, bboxSouth, bboxWest, hasBoundingBox
+            attribution, bboxNorth, bboxEast, bboxSouth, bboxWest,
+            hasBoundingBox
           ),
-          static_cast<float>(maxZoom),
-          static_cast<float>(minZoom)
+          static_cast<float>(maxZoom), static_cast<float>(minZoom)
         );
       }
       wrapper->map->getStyle().addSource(std::move(source));
@@ -478,17 +588,17 @@ void JNICALL MapLibreMap_class::addVectorSource(
 }
 
 void JNICALL MapLibreMap_class::addRasterDemSource(
-  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceData, jboolean isTileSet,
-  jint tileSize, jint minZoom, jint maxZoom, jint tileCoordinateSystem,
-  jstring attributionHtml, jdouble bboxNorth, jdouble bboxEast, jdouble bboxSouth,
-  jdouble bboxWest, jboolean hasBoundingBox, jint demEncoding
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceData,
+  jboolean isTileSet, jint tileSize, jint minZoom, jint maxZoom,
+  jint tileCoordinateSystem, jstring attributionHtml, jdouble bboxNorth,
+  jdouble bboxEast, jdouble bboxSouth, jdouble bboxWest,
+  jboolean hasBoundingBox, jint demEncoding
 ) {
   withMapWrapper(
     env, map,
-    [env, id, sourceData, isTileSet, tileSize, minZoom, maxZoom, tileCoordinateSystem,
-     attributionHtml, bboxNorth, bboxEast, bboxSouth, bboxWest, hasBoundingBox, demEncoding](
-      auto wrapper
-    ) {
+    [env, id, sourceData, isTileSet, tileSize, minZoom, maxZoom,
+     tileCoordinateSystem, attributionHtml, bboxNorth, bboxEast, bboxSouth,
+     bboxWest, hasBoundingBox, demEncoding](auto wrapper) {
       auto sourceId = smjni::java_string_to_cpp(env, id);
       auto sourceDataStr = smjni::java_string_to_cpp(env, sourceData);
       auto attribution = smjni::java_string_to_cpp(env, attributionHtml);
@@ -500,8 +610,7 @@ void JNICALL MapLibreMap_class::addRasterDemSource(
           sourceDataStr, isTileSet, minZoom, maxZoom, tileCoordinateSystem,
           attribution, bboxNorth, bboxEast, bboxSouth, bboxWest, hasBoundingBox
         ),
-        toUint16Clamped(tileSize),
-        options
+        toUint16Clamped(tileSize), options
       );
       wrapper->map->getStyle().addSource(std::move(source));
     }
@@ -509,8 +618,8 @@ void JNICALL MapLibreMap_class::addRasterDemSource(
 }
 
 void JNICALL MapLibreMap_class::addImageSource(
-  JNIEnv* env, jMapLibreMap map, jstring id, jdouble topLeftLat, jdouble topLeftLon,
-  jdouble topRightLat, jdouble topRightLon,
+  JNIEnv* env, jMapLibreMap map, jstring id, jdouble topLeftLat,
+  jdouble topLeftLon, jdouble topRightLat, jdouble topRightLon,
   jdouble bottomRightLat, jdouble bottomRightLon, jdouble bottomLeftLat,
   jdouble bottomLeftLon
 ) {
@@ -520,11 +629,10 @@ void JNICALL MapLibreMap_class::addImageSource(
      bottomRightLon, bottomLeftLat, bottomLeftLon](auto wrapper) {
       auto sourceId = smjni::java_string_to_cpp(env, id);
       auto source = std::make_unique<mbgl::style::ImageSource>(
-        sourceId,
-        makeImageCoordinates(
-          topLeftLat, topLeftLon, topRightLat, topRightLon, bottomRightLat,
-          bottomRightLon, bottomLeftLat, bottomLeftLon
-        )
+        sourceId, makeImageCoordinates(
+                    topLeftLat, topLeftLon, topRightLat, topRightLon,
+                    bottomRightLat, bottomRightLon, bottomLeftLat, bottomLeftLon
+                  )
       );
       wrapper->map->getStyle().addSource(std::move(source));
     }
@@ -543,7 +651,8 @@ void JNICALL MapLibreMap_class::setImageSourceUri(
 }
 
 void JNICALL MapLibreMap_class::setImageSourceImage(
-  JNIEnv* env, jMapLibreMap map, jstring id, jint width, jint height, jintArray pixels
+  JNIEnv* env, jMapLibreMap map, jstring id, jint width, jint height,
+  jintArray pixels
 ) {
   withMapWrapper(env, map, [env, id, width, height, pixels](auto wrapper) {
     auto sourceId = smjni::java_string_to_cpp(env, id);
@@ -553,9 +662,10 @@ void JNICALL MapLibreMap_class::setImageSourceImage(
 }
 
 void JNICALL MapLibreMap_class::setImageSourceBounds(
-  JNIEnv* env, jMapLibreMap map, jstring id, jdouble topLeftLat, jdouble topLeftLon,
-  jdouble topRightLat, jdouble topRightLon, jdouble bottomRightLat, jdouble bottomRightLon,
-  jdouble bottomLeftLat, jdouble bottomLeftLon
+  JNIEnv* env, jMapLibreMap map, jstring id, jdouble topLeftLat,
+  jdouble topLeftLon, jdouble topRightLat, jdouble topRightLon,
+  jdouble bottomRightLat, jdouble bottomRightLon, jdouble bottomLeftLat,
+  jdouble bottomLeftLon
 ) {
   withMapWrapper(
     env, map,
@@ -563,12 +673,10 @@ void JNICALL MapLibreMap_class::setImageSourceBounds(
      bottomRightLon, bottomLeftLat, bottomLeftLon](auto wrapper) {
       auto sourceId = smjni::java_string_to_cpp(env, id);
       auto* source = getImageSourceOrThrow(wrapper->map->getStyle(), sourceId);
-      source->setCoordinates(
-        makeImageCoordinates(
-          topLeftLat, topLeftLon, topRightLat, topRightLon, bottomRightLat,
-          bottomRightLon, bottomLeftLat, bottomLeftLon
-        )
-      );
+      source->setCoordinates(makeImageCoordinates(
+        topLeftLat, topLeftLon, topRightLat, topRightLon, bottomRightLat,
+        bottomRightLon, bottomLeftLat, bottomLeftLon
+      ));
     }
   );
 }
@@ -582,38 +690,84 @@ void JNICALL MapLibreMap_class::removeStyleSource(
   });
 }
 
+void JNICALL MapLibreMap_class::addBackgroundLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring beforeLayerId
+) {
+  addStyleLayerWithoutSource<mbgl::style::BackgroundLayer>(
+    env, map, id, beforeLayerId
+  );
+}
+
 void JNICALL MapLibreMap_class::addCircleLayer(
   JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
   jstring beforeLayerId
 ) {
-  withMapWrapper(env, map, [env, id, sourceId, beforeLayerId](auto wrapper) {
-    auto layerId = smjni::java_string_to_cpp(env, id);
-    auto source = smjni::java_string_to_cpp(env, sourceId);
-    std::optional<std::string> before;
-    if (beforeLayerId != nullptr) {
-      before = smjni::java_string_to_cpp(env, beforeLayerId);
-    }
-    wrapper->map->getStyle().addLayer(
-      std::make_unique<mbgl::style::CircleLayer>(layerId, source), before
-    );
-  });
+  addStyleLayerWithSource<mbgl::style::CircleLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
 }
 
 void JNICALL MapLibreMap_class::addFillLayer(
   JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
   jstring beforeLayerId
 ) {
-  withMapWrapper(env, map, [env, id, sourceId, beforeLayerId](auto wrapper) {
-    auto layerId = smjni::java_string_to_cpp(env, id);
-    auto source = smjni::java_string_to_cpp(env, sourceId);
-    std::optional<std::string> before;
-    if (beforeLayerId != nullptr) {
-      before = smjni::java_string_to_cpp(env, beforeLayerId);
-    }
-    wrapper->map->getStyle().addLayer(
-      std::make_unique<mbgl::style::FillLayer>(layerId, source), before
-    );
-  });
+  addStyleLayerWithSource<mbgl::style::FillLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
+}
+
+void JNICALL MapLibreMap_class::addFillExtrusionLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  addStyleLayerWithSource<mbgl::style::FillExtrusionLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
+}
+
+void JNICALL MapLibreMap_class::addHeatmapLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  addStyleLayerWithSource<mbgl::style::HeatmapLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
+}
+
+void JNICALL MapLibreMap_class::addHillshadeLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  addStyleLayerWithSource<mbgl::style::HillshadeLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
+}
+
+void JNICALL MapLibreMap_class::addLineLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  addStyleLayerWithSource<mbgl::style::LineLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
+}
+
+void JNICALL MapLibreMap_class::addRasterLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  addStyleLayerWithSource<mbgl::style::RasterLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
+}
+
+void JNICALL MapLibreMap_class::addSymbolLayer(
+  JNIEnv* env, jMapLibreMap map, jstring id, jstring sourceId,
+  jstring beforeLayerId
+) {
+  addStyleLayerWithSource<mbgl::style::SymbolLayer>(
+    env, map, id, sourceId, beforeLayerId
+  );
 }
 
 void JNICALL
@@ -658,39 +812,25 @@ void JNICALL MapLibreMap_class::setStyleLayerProperty(
 }
 
 auto JNICALL MapLibreMap_class::getGeoJsonClusterExpansionZoom(
-  JNIEnv* env, jMapLibreMap map, jstring sourceId, jstring featureJson
+  JNIEnv* env, jMapLibreMap map, jstring sourceId, jlong clusterId
 ) -> jdouble {
-  return withMapWrapper(env, map, [env, sourceId, featureJson](auto wrapper) {
+  return withMapWrapper(env, map, [env, sourceId, clusterId](auto wrapper) {
     auto source = smjni::java_string_to_cpp(env, sourceId);
-    auto featureRawJson = smjni::java_string_to_cpp(env, featureJson);
-    auto parsedFeature = parseGeoJsonOrThrow(featureRawJson);
-    if (!parsedFeature.is<mapbox::geojson::feature>()) {
-      throw std::runtime_error("featureJson is not a valid GeoJSON Feature");
-    }
-    auto feature = parsedFeature.get<mapbox::geojson::feature>();
-    const auto clusterId = toClusterIdOrThrow(feature);
-
     auto* geoJsonSource =
       getGeoJsonSourceOrThrow(wrapper->map->getStyle(), source);
     auto data = geoJsonSource->impl().getData().lock();
     if (!data) return 0.0;
-    return static_cast<double>(data->getClusterExpansionZoom(clusterId));
+    return static_cast<double>(
+      data->getClusterExpansionZoom(static_cast<std::uint32_t>(clusterId))
+    );
   });
 }
 
 auto JNICALL MapLibreMap_class::getGeoJsonClusterChildren(
-  JNIEnv* env, jMapLibreMap map, jstring sourceId, jstring featureJson
+  JNIEnv* env, jMapLibreMap map, jstring sourceId, jlong clusterId
 ) -> jstring {
-  return withMapWrapper(env, map, [env, sourceId, featureJson](auto wrapper) {
+  return withMapWrapper(env, map, [env, sourceId, clusterId](auto wrapper) {
     auto source = smjni::java_string_to_cpp(env, sourceId);
-    auto featureRawJson = smjni::java_string_to_cpp(env, featureJson);
-    auto parsedFeature = parseGeoJsonOrThrow(featureRawJson);
-    if (!parsedFeature.is<mapbox::geojson::feature>()) {
-      throw std::runtime_error("featureJson is not a valid GeoJSON Feature");
-    }
-    auto feature = parsedFeature.get<mapbox::geojson::feature>();
-    const auto clusterId = toClusterIdOrThrow(feature);
-
     auto* geoJsonSource =
       getGeoJsonSourceOrThrow(wrapper->map->getStyle(), source);
     auto data = geoJsonSource->impl().getData().lock();
@@ -704,7 +844,9 @@ auto JNICALL MapLibreMap_class::getGeoJsonClusterChildren(
     }
     return smjni::java_string_create(
              env, mapbox::geojson::stringify(
-                    mbgl::GeoJSON(data->getChildren(clusterId))
+                    mbgl::GeoJSON(
+                      data->getChildren(static_cast<std::uint32_t>(clusterId))
+                    )
                   )
     )
       .release();
@@ -712,20 +854,12 @@ auto JNICALL MapLibreMap_class::getGeoJsonClusterChildren(
 }
 
 auto JNICALL MapLibreMap_class::getGeoJsonClusterLeaves(
-  JNIEnv* env, jMapLibreMap map, jstring sourceId, jstring featureJson,
-  jlong limit, jlong offset
+  JNIEnv* env, jMapLibreMap map, jstring sourceId, jlong clusterId, jlong limit,
+  jlong offset
 ) -> jstring {
   return withMapWrapper(
-    env, map, [env, sourceId, featureJson, limit, offset](auto wrapper) {
+    env, map, [env, sourceId, clusterId, limit, offset](auto wrapper) {
       auto source = smjni::java_string_to_cpp(env, sourceId);
-      auto featureRawJson = smjni::java_string_to_cpp(env, featureJson);
-      auto parsedFeature = parseGeoJsonOrThrow(featureRawJson);
-      if (!parsedFeature.is<mapbox::geojson::feature>()) {
-        throw std::runtime_error("featureJson is not a valid GeoJSON Feature");
-      }
-      auto feature = parsedFeature.get<mapbox::geojson::feature>();
-      const auto clusterId = toClusterIdOrThrow(feature);
-
       auto* geoJsonSource =
         getGeoJsonSourceOrThrow(wrapper->map->getStyle(), source);
       auto data = geoJsonSource->impl().getData().lock();
@@ -738,7 +872,8 @@ auto JNICALL MapLibreMap_class::getGeoJsonClusterLeaves(
           .release();
       }
       const auto leaves = data->getLeaves(
-        clusterId, static_cast<std::uint32_t>(std::max<jlong>(0, limit)),
+        static_cast<std::uint32_t>(clusterId),
+        static_cast<std::uint32_t>(std::max<jlong>(0, limit)),
         static_cast<std::uint32_t>(std::max<jlong>(0, offset))
       );
       return smjni::java_string_create(

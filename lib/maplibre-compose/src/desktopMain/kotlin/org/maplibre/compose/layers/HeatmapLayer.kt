@@ -1,39 +1,48 @@
 package org.maplibre.compose.layers
 
 import org.maplibre.compose.expressions.ast.CompiledExpression
-import org.maplibre.compose.expressions.value.BooleanValue
 import org.maplibre.compose.expressions.value.ColorValue
 import org.maplibre.compose.expressions.value.DpValue
 import org.maplibre.compose.expressions.value.FloatValue
 import org.maplibre.compose.sources.Source
+import org.maplibre.kmp.native.map.MapLibreMap
 
 internal actual class HeatmapLayer actual constructor(id: String, source: Source) :
-  FeatureLayer(source) {
-  override val impl = TODO()
+  DesktopFeatureStyleLayer(source) {
+  override val id: String = id
 
-  actual override var sourceLayer: String = TODO()
+  override fun addToMap(map: MapLibreMap, beforeLayerId: String?) {
+    map.addHeatmapLayer(id = id, sourceId = source.id, beforeLayerId = beforeLayerId)
+    bindAfterAdd(map)
+  }
 
-  actual override fun setFilter(filter: CompiledExpression<BooleanValue>) {
-    TODO()
+  internal fun hydrateFromStyle(
+    sourceLayer: String?,
+    minZoom: Float?,
+    maxZoom: Float?,
+    visible: Boolean?,
+    properties: Map<String, String>,
+  ) {
+    hydrateStyle(sourceLayer, minZoom, maxZoom, visible, properties)
   }
 
   actual fun setHeatmapRadius(radius: CompiledExpression<DpValue>) {
-    TODO()
+    setProperty("heatmap-radius", radius)
   }
 
   actual fun setHeatmapWeight(weight: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("heatmap-weight", weight)
   }
 
   actual fun setHeatmapIntensity(intensity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("heatmap-intensity", intensity)
   }
 
   actual fun setHeatmapColor(color: CompiledExpression<ColorValue>) {
-    TODO()
+    setProperty("heatmap-color", color)
   }
 
   actual fun setHeatmapOpacity(opacity: CompiledExpression<FloatValue>) {
-    TODO()
+    setProperty("heatmap-opacity", opacity)
   }
 }

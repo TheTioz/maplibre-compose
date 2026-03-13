@@ -1,8 +1,8 @@
 package org.maplibre.compose.sources
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import org.maplibre.kmp.native.map.MapLibreMap
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
@@ -27,16 +27,11 @@ internal interface GeoJsonSourceMap {
 
   fun setGeoJsonSourceData(id: String, data: String, isUri: Boolean)
 
-  fun getGeoJsonClusterExpansionZoom(sourceId: String, featureJson: String): Double
+  fun getGeoJsonClusterExpansionZoom(sourceId: String, clusterId: Long): Double
 
-  fun getGeoJsonClusterChildren(sourceId: String, featureJson: String): String
+  fun getGeoJsonClusterChildren(sourceId: String, clusterId: Long): String
 
-  fun getGeoJsonClusterLeaves(
-    sourceId: String,
-    featureJson: String,
-    limit: Long,
-    offset: Long,
-  ): String
+  fun getGeoJsonClusterLeaves(sourceId: String, clusterId: Long, limit: Long, offset: Long): String
 
   fun hasSource(sourceId: String): Boolean
 }
@@ -76,40 +71,34 @@ internal class MapLibreGeoJsonSourceMap(private val map: MapLibreMap) : GeoJsonS
     map.setGeoJsonSourceData(id = id, data = data, isUri = isUri)
   }
 
-  override fun getGeoJsonClusterExpansionZoom(sourceId: String, featureJson: String): Double {
-    return map.getGeoJsonClusterExpansionZoom(sourceId = sourceId, featureJson = featureJson)
+  override fun getGeoJsonClusterExpansionZoom(sourceId: String, clusterId: Long): Double {
+    return map.getGeoJsonClusterExpansionZoom(sourceId = sourceId, clusterId = clusterId)
   }
 
-  override fun getGeoJsonClusterChildren(sourceId: String, featureJson: String): String {
-    return map.getGeoJsonClusterChildren(sourceId = sourceId, featureJson = featureJson)
+  override fun getGeoJsonClusterChildren(sourceId: String, clusterId: Long): String {
+    return map.getGeoJsonClusterChildren(sourceId = sourceId, clusterId = clusterId)
   }
 
   override fun getGeoJsonClusterLeaves(
     sourceId: String,
-    featureJson: String,
+    clusterId: Long,
     limit: Long,
     offset: Long,
   ): String {
     return map.getGeoJsonClusterLeaves(
       sourceId = sourceId,
-      featureJson = featureJson,
+      clusterId = clusterId,
       limit = limit,
       offset = offset,
     )
   }
 
   override fun hasSource(sourceId: String): Boolean {
-    val sources =
-      runCatching {
-          Json.parseToJsonElement(map.getStyleJSON()).jsonObject["sources"]?.jsonObject
-        }
-        .getOrNull()
-        ?: return false
-    return sourceId in sources
+    return map.hasStyleSource(sourceId)
   }
 }
 
-public actual class GeoJsonSource : Source(), DesktopStyleSource {
+public actual class GeoJsonSource : Source, DesktopStyleSource {
   internal override val id: String
   override val impl: Any? = Unit
   override val isStyleSourceAttached: Boolean
@@ -170,7 +159,7 @@ public actual class GeoJsonSource : Source(), DesktopStyleSource {
 
   public actual fun getClusterExpansionZoom(feature: Feature<*, JsonObject?>): Double {
     return withBoundSourceOrFallback(0.0) { map ->
-      map.getGeoJsonClusterExpansionZoom(sourceId = id, featureJson = feature.toJson())
+      map.getGeoJsonClusterExpansionZoom(sourceId = id, clusterId = feature.clusterId())
     }
   }
 
@@ -178,7 +167,7 @@ public actual class GeoJsonSource : Source(), DesktopStyleSource {
     feature: Feature<*, JsonObject?>
   ): FeatureCollection<*, JsonObject?> {
     return withBoundSourceOrFallback(EMPTY_FEATURE_COLLECTION) { map ->
-      val raw = map.getGeoJsonClusterChildren(sourceId = id, featureJson = feature.toJson())
+      val raw = map.getGeoJsonClusterChildren(sourceId = id, clusterId = feature.clusterId())
       parseFeatureCollection(raw)
     }
   }
@@ -192,12 +181,17 @@ public actual class GeoJsonSource : Source(), DesktopStyleSource {
       val raw =
         map.getGeoJsonClusterLeaves(
           sourceId = id,
-          featureJson = feature.toJson(),
+          clusterId = feature.clusterId(),
           limit = limit,
           offset = offset,
         )
       parseFeatureCollection(raw)
     }
+  }
+
+  private fun Feature<*, JsonObject?>.clusterId(): Long {
+    return properties?.get("cluster_id")?.jsonPrimitive?.longOrNull
+      ?: error("Feature does not contain a cluster_id property")
   }
 
   private fun mapForInteraction(): GeoJsonSourceMap? {
@@ -208,10 +202,7 @@ public actual class GeoJsonSource : Source(), DesktopStyleSource {
     return map
   }
 
-  private inline fun <T> withBoundSourceOrFallback(
-    fallback: T,
-    block: (GeoJsonSourceMap) -> T,
-  ): T {
+  private inline fun <T> withBoundSourceOrFallback(fallback: T, block: (GeoJsonSourceMap) -> T): T {
     val map = mapForInteraction() ?: return fallback
     return try {
       block(map)

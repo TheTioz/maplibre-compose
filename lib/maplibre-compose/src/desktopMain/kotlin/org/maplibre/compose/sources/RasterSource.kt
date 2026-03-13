@@ -4,11 +4,12 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.maplibre.kmp.native.map.MapLibreMap
 
-public actual class RasterSource : Source(), DesktopStyleSource {
+public actual class RasterSource : Source, DesktopStyleSource {
   internal override val id: String
   override val impl: Any? = Unit
   override val isStyleSourceAttached: Boolean
     get() = isAttachedToStyleSource
+
   override val attributionHtml: String
     get() = options.attributionHtml.orEmpty()
 
@@ -18,7 +19,7 @@ public actual class RasterSource : Source(), DesktopStyleSource {
   private val tileSize: Int
   private var isAttachedToStyleSource: Boolean = false
 
-  public actual constructor(id: String, uri: String, tileSize: Int) : super() {
+  public actual constructor(id: String, uri: String, tileSize: Int) {
     this.id = id
     this.uri = uri
     this.tileSize = tileSize
@@ -31,7 +32,7 @@ public actual class RasterSource : Source(), DesktopStyleSource {
     tiles: List<String>,
     options: TileSetOptions,
     tileSize: Int,
-  ) : super() {
+  ) {
     this.id = id
     this.uri = ""
     this.options = options

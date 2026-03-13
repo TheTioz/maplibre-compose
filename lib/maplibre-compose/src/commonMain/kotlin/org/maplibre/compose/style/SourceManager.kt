@@ -20,8 +20,23 @@ internal class SourceManager(private val node: StyleNode) {
   internal fun addReference(source: Source) {
     require(source.id !in baseSources) { "Source ID '${source.id}' already exists in base style" }
     counter.increment(source) {
-      node.logger?.i { "Adding source ${source.id}" }
-      node.style.addSource(source)
+      if (node.style.getSource(source.id) == null) {
+        node.logger?.i { "Adding source ${source.id}" }
+        node.style.addSource(source)
+      }
+    }
+  }
+
+  internal fun ensureAttached(source: Source) {
+    when (getBaseSource(source.id)) {
+      null -> {
+        if (node.style.getSource(source.id) == null) {
+          node.logger?.i { "Attaching source ${source.id} before layer add" }
+          node.style.addSource(source)
+        }
+      }
+      source -> return
+      else -> error("Source id '${source.id}' conflicts with a base source")
     }
   }
 
