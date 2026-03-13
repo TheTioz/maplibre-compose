@@ -15,12 +15,16 @@ import org.maplibre.compose.camera.rememberCameraState
 import org.maplibre.compose.demoapp.demos.AnimatedLayerDemo
 import org.maplibre.compose.demoapp.demos.CameraStateDemo
 import org.maplibre.compose.demoapp.demos.ClusteredPointsDemo
+import org.maplibre.compose.demoapp.demos.ComputedSourceDemo
 import org.maplibre.compose.demoapp.demos.Demo
+import org.maplibre.compose.demoapp.demos.GeoJsonPointsDemo
+import org.maplibre.compose.demoapp.demos.ImageSourceDemo
 import org.maplibre.compose.demoapp.demos.MapClickDemo
 import org.maplibre.compose.demoapp.demos.MapManipulationDemo
 import org.maplibre.compose.demoapp.demos.MarkersDemo
 import org.maplibre.compose.demoapp.demos.StyleSelectorDemo
 import org.maplibre.compose.demoapp.demos.UserLocationDemo
+import org.maplibre.compose.demoapp.demos.VectorSourceDemo
 import org.maplibre.compose.demoapp.util.Platform
 import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.location.UserLocationState
@@ -76,17 +80,24 @@ class DemoState(
 
   val demos =
     (listOf(
-      StyleSelectorDemo,
-      CameraStateDemo,
-      AnimatedLayerDemo,
-      MarkersDemo,
-      MapClickDemo,
-      ClusteredPointsDemo,
-      UserLocationDemo,
-      MapManipulationDemo,
-    ) + Platform.extraDemos)
+        StyleSelectorDemo,
+        CameraStateDemo,
+        AnimatedLayerDemo,
+        MarkersDemo,
+        MapClickDemo,
+        GeoJsonPointsDemo,
+        ClusteredPointsDemo,
+        VectorSourceDemo,
+        ImageSourceDemo,
+        ComputedSourceDemo,
+        UserLocationDemo,
+        MapManipulationDemo,
+      ) + Platform.extraDemos)
+      .filter { demo ->
+        demo.requiredFeatures.all { feature -> feature in Platform.supportedFeatures }
+      }
 
-  var selectedStyle by mutableStateOf<DemoStyle>(Protomaps.Light)
+  var selectedStyle by mutableStateOf<DemoStyle>(OtherStyles.BundledAssetsPoc)
   var renderOptions by mutableStateOf(RenderOptions.Standard)
   var gestureOptions by mutableStateOf(GestureOptions.Standard)
   var ornamentOptions by mutableStateOf(OrnamentOptions.AllEnabled)

@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import org.maplibre.compose.camera.CameraState
 import org.maplibre.compose.demoapp.util.Platform
-import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.map.MapOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.OrnamentOptions
@@ -80,11 +79,9 @@ fun DemoMap(state: DemoState, padding: PaddingValues = PaddingValues()) {
               gestureOptions = state.gestureOptions,
             ),
         ) {
-          if (PlatformFeature.LayerStyling in Platform.supportedFeatures) {
-            state.demos
-              .filter { state.shouldRenderMapContent(it) }
-              .forEach { it.MapContent(state = state, isOpen = state.isDemoOpen(it)) }
-          }
+          state.demos
+            .filter { state.shouldRenderMapContent(it) }
+            .forEach { it.MapContent(state = state, isOpen = state.isDemoOpen(it)) }
         }
       }
     }

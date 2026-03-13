@@ -15,6 +15,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.maplibre.compose.demoapp.DemoState
 import org.maplibre.compose.demoapp.generated.Res
 import org.maplibre.compose.demoapp.generated.marker
+import org.maplibre.compose.demoapp.util.PlatformFeature
 import org.maplibre.compose.expressions.dsl.asString
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.feature
@@ -34,6 +35,9 @@ import org.maplibre.spatialk.geojson.Position
 
 object MarkersDemo : Demo {
   override val name = "Markers and icons"
+
+  override val requiredFeatures =
+    setOf(PlatformFeature.LayerStyling, PlatformFeature.FeaturePicking, PlatformFeature.StyleImages)
 
   override val region =
     BoundingBox(southwest = Position(-125.0, 24.0), northeast = Position(-66.0, 49.0))

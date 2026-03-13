@@ -2,7 +2,10 @@ package org.maplibre.compose.demoapp.util
 
 enum class PlatformFeature {
   InteropBlending,
-  LayerStyling;
+  LayerStyling,
+  FeaturePicking,
+  StyleImages,
+  UserLocation;
 
   companion object {
     val Everything = entries.toSet()
