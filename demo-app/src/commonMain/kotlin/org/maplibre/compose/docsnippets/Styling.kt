@@ -24,6 +24,8 @@ fun Styling() {
   // -8<- [end:dynamic]
 
   // -8<- [start:local]
-  MaplibreMap(baseStyle = BaseStyle.Resource { Res.readBytes("files/style.json") })
+  MaplibreMap(
+    baseStyle = BaseStyle.Resource("files/style.json") { Res.readBytes("files/style.json") }
+  )
   // -8<- [end:local]
 }

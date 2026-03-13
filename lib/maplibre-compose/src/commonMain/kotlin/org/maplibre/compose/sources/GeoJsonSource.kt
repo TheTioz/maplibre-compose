@@ -53,16 +53,25 @@ public sealed interface GeoJsonData {
    *
    * Example:
    * ```kotlin
-   * GeoJsonData.Resource { Res.readBytes("files/data/stations.geojson") }
+   * GeoJsonData.Resource("files/data/stations.geojson") {
+   *   Res.readBytes("files/data/stations.geojson")
+   * }
    * ```
    *
+   * When creating a resource inline inside a composable, pass a stable [key] such as the resource
+   * path. This prevents redundant reloads on recomposition.
+   *
+   * @param key A stable identifier for this resource load.
    * @param loader A suspend function that returns the GeoJSON content as bytes. Typically this is a
    *   call to `Res.readBytes()` from your app's generated `Res` object.
    */
-  public class Resource(public val loader: suspend () -> ByteArray) : GeoJsonData {
-    override fun equals(other: Any?): Boolean = this === other
+  public class Resource(public val key: Any, public val loader: suspend () -> ByteArray) :
+    GeoJsonData {
+    public constructor(loader: suspend () -> ByteArray) : this(loader, loader)
 
-    override fun hashCode(): Int = loader.hashCode()
+    override fun equals(other: Any?): Boolean = other is Resource && key == other.key
+
+    override fun hashCode(): Int = key.hashCode()
   }
 }
 
@@ -76,6 +85,13 @@ public suspend fun GeoJsonData.resolve(): GeoJsonData =
     is GeoJsonData.Resource -> GeoJsonData.JsonString(loader().decodeToString())
     else -> this
   }
+
+internal val GeoJsonData.resolutionKey: Any
+  get() =
+    when (this) {
+      is GeoJsonData.Resource -> key
+      else -> this
+    }
 
 /**
  * @param minZoom Minimum zoom level at which to create vector tiles (lower means more field of view
@@ -151,14 +167,24 @@ public fun rememberGeoJsonSource(
   data: GeoJsonData,
   options: GeoJsonOptions = GeoJsonOptions(),
 ): GeoJsonSource {
-  // Resolve resource-based data to their content
-  var resolvedData by remember { mutableStateOf(data) }
-  LaunchedEffect(data) { resolvedData = data.resolve() }
+  var resolvedData by remember {
+    mutableStateOf<GeoJsonData?>(data.takeUnless { it is GeoJsonData.Resource })
+  }
+  LaunchedEffect(data.resolutionKey) { resolvedData = data.resolve() }
+
+  val currentData =
+    when (data) {
+      is GeoJsonData.Resource -> resolvedData ?: EMPTY_GEO_JSON_DATA
+      else -> data
+    }
 
   return key(options) {
     rememberUserSource(
-      factory = { GeoJsonSource(id = it, data = resolvedData, options = options) },
-      update = { setData(resolvedData) },
+      factory = { GeoJsonSource(id = it, data = currentData, options = options) },
+      update = { resolvedData?.let(::setData) },
     )
   }
 }
+
+private val EMPTY_GEO_JSON_DATA: GeoJsonData =
+  GeoJsonData.JsonString("""{"type":"FeatureCollection","features":[]}""")

@@ -54,19 +54,25 @@ public fun rememberRasterSource(
   data: TileJsonData,
   tileSize: Int = SourceDefaults.RASTER_TILE_SIZE,
 ): RasterSource {
-  // Resolve resource-based data to their content
-  var resolvedData by remember { mutableStateOf(data) }
-  LaunchedEffect(data) { resolvedData = data.resolve() }
+  var resolvedData by remember {
+    mutableStateOf<TileJsonData?>(data.takeUnless { it is TileJsonData.Resource })
+  }
+  LaunchedEffect(data.resolutionKey) { resolvedData = data.resolve() }
 
-  return key(resolvedData, tileSize) {
+  val currentData =
+    when (data) {
+      is TileJsonData.Resource -> resolvedData ?: EMPTY_TILE_JSON_DATA
+      else -> data
+    }
+
+  return key(currentData, tileSize) {
     rememberUserSource(
       factory = {
-        when (val d = resolvedData) {
+        when (val d = currentData) {
           is TileJsonData.Uri -> RasterSource(id = it, uri = d.uri, tileSize = tileSize)
           is TileJsonData.JsonString ->
             RasterSource(id = it, uri = "data:application/json,${d.json}", tileSize = tileSize)
-          is TileJsonData.Resource ->
-            RasterSource(id = it, uri = "", tileSize = tileSize) // Should be resolved
+          is TileJsonData.Resource -> error("TileJsonData.Resource must be resolved before use.")
         }
       },
       update = {},

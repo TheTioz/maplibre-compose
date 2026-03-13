@@ -38,13 +38,17 @@ fun Layers() {
   MaplibreMap {
     val amtrakStations =
       rememberGeoJsonSource(
-        GeoJsonData.Resource { Res.readBytes("files/data/amtrak_stations.geojson") }
+        GeoJsonData.Resource("files/data/amtrak_stations.geojson") {
+          Res.readBytes("files/data/amtrak_stations.geojson")
+        }
       )
 
     // -8<- [start:amtrak-1]
     val amtrakRoutes =
       rememberGeoJsonSource(
-        GeoJsonData.Resource { Res.readBytes("files/data/amtrak_routes.geojson") }
+        GeoJsonData.Resource("files/data/amtrak_routes.geojson") {
+          Res.readBytes("files/data/amtrak_routes.geojson")
+        }
       )
     LineLayer(
       id = "amtrak-routes-casing",

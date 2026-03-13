@@ -47,7 +47,10 @@ enum class Versatiles(override val isDark: Boolean = false) : DemoStyle {
 
   override val displayName = name
 
-  override val base = BaseStyle.Resource { Res.readBytes("files/styles/${name.lowercase()}.json") }
+  override val base =
+    BaseStyle.Resource("files/styles/${name.lowercase()}.json") {
+      Res.readBytes("files/styles/${name.lowercase()}.json")
+    }
 
   override val anchorBelowSymbols = Anchor.Below("label-address-housenumber")
 }
@@ -60,7 +63,10 @@ enum class OtherStyles(
 ) : DemoStyle {
   OpenStreetMaps(
     displayName = "OpenStreetMaps Carto",
-    base = BaseStyle.Resource { Res.readBytes("files/styles/osm-raster.json") },
+    base =
+      BaseStyle.Resource("files/styles/osm-raster.json") {
+        Res.readBytes("files/styles/osm-raster.json")
+      },
   ),
   Americana(displayName = "Americana", base = BaseStyle.Uri("https://americanamap.org/style.json")),
 }
