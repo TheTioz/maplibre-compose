@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.UiComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.DpOffset
@@ -99,6 +100,7 @@ import org.maplibre.spatialk.geojson.Position
  * - [Anchor.At][org.maplibre.compose.layers.Anchor.Companion.At]
  */
 @Composable
+@UiComposable
 public fun MaplibreMap(
   modifier: Modifier = Modifier,
   baseStyle: BaseStyle = BaseStyle.Demo,
